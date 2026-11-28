@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createHmac} from 'node:crypto';
+import {handler} from '../supabase/functions/sm-messenger-webhook-test/handler.mjs';
+const secret='a'.repeat(32),token='v'.repeat(48),url='https://test.invalid/functions/v1/sm-messenger-webhook-test';
+const env=k=>({SM_MESSENGER_TEST_VERIFY_TOKEN:token,SM_MESSENGER_TEST_APP_SECRET:secret})[k];
+const query='?hub.mode=subscribe&hub.verify_token='+token+'&hub.challenge=123456';
+const get=q=>new Request(url+q);
+const post=(body,sig='sha256='+createHmac('sha256',secret).update(body).digest('hex'),content='application/json')=>new Request(url,{method:'POST',headers:{'Content-Type':content,'X-Hub-Signature-256':sig},body});
+test('missing config is fail closed',async()=>assert.equal((await handler(get(query),()=>undefined)).status,503));
+test('valid GET challenge returns exact text only',async()=>{const r=await handler(get(query),env);assert.equal(r.status,200);assert.equal(await r.text(),'123456');assert.match(r.headers.get('content-type'),/^text\/plain/);assert.equal(r.headers.get('cache-control'),'no-store')});
+test('wrong token, duplicate parameters, malformed challenge rejected',async()=>{for(const q of [query.replace(token,'wrong'),query+'&hub.challenge=42',query.replace('123456','<script>'),query.replace('subscribe','unsubscribe'),''])assert.equal((await handler(get(q),env)).status,403)});
+test('unsigned and tampered POST blocked',async()=>{for(const sig of ['', 'sha256='+'0'.repeat(64)])assert.equal((await handler(post('{"fixture":true}',sig),env)).status,401)});
+test('valid signature is verified but all message processing stays disabled',async()=>{const r=await handler(post('{"fixture":true}'),env);assert.equal(r.status,403);assert.deepEqual(await r.json(),{error:'MESSAGE_PROCESSING_DISABLED',signature_verified:true,test_only:true})});
+test('bounded body, JSON type and unsupported method enforced',async()=>{assert.equal((await handler(post('x'.repeat(65537)),env)).status,413);assert.equal((await handler(post('{}',undefined,'text/plain'),env)).status,415);assert.equal((await handler(new Request(url,{method:'DELETE'}),env)).status,405)});
