@@ -63,4 +63,4 @@ export async function handler(req,env=process.env,fetcher=fetch,clock=()=>Date.n
   return out({accepted:v.inserted,duplicates:v.duplicates,ignored:parsed.ignored,test_only:true});
  }catch{return out({error:'PERSISTENCE_UNAVAILABLE'},503)}
 }
-export default {fetch:handler};
+export default {fetch(req){return handler(req)}};
