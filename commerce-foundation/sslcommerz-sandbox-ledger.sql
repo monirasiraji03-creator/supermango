@@ -14,12 +14,13 @@ alter table sm_payment_sandbox.attempts enable row level security;
 revoke all on schema sm_payment_sandbox from public, anon, authenticated;
 grant usage on schema sm_payment_sandbox to service_role;
 grant select, insert on sm_payment_sandbox.attempts to service_role;
+grant update (bank_reference, settled_at) on sm_payment_sandbox.attempts to service_role;
 
 create function public.sm_settle_sslcommerz_sandbox(
   p_transaction_id text, p_amount_poisha integer, p_bank_reference text
 ) returns boolean
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -57,7 +58,7 @@ create function public.sm_find_sslcommerz_sandbox(p_transaction_id text)
 returns table ("amountPoisha" integer, settled boolean)
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
   select amount_poisha, settled_at is not null from sm_payment_sandbox.attempts
