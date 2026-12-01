@@ -1,0 +1,31 @@
+name: SSLCOMMERZ sandbox session smoke test
+
+on:
+  push:
+    branches: [sm04/provider-adapters-test]
+    paths:
+      - .github/workflows/sslcommerz-sandbox-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sslcommerz-sandbox-smoke
+  cancel-in-progress: false
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test payment and courier adapters offline
+        run: node --import ./commerce-foundation/test-no-network.mjs --test commerce-foundation/*.test.mjs
+      - name: Initiate one sandbox session
+        env:
+          SM_SSL_SANDBOX_STORE_ID: ${{ secrets.SM_SSL_SANDBOX_STORE_ID }}
+          SM_SSL_SANDBOX_STORE_PASSWORD: ${{ secrets.SM_SSL_SANDBOX_STORE_PASSWORD }}
+          SM_SSL_SANDBOX_RETURN_ORIGIN: https://super-mango-website-staging.minhazsiraji.workers.dev
+        run: node commerce-foundation/sslcommerz-sandbox-smoke.mjs
