@@ -33,7 +33,7 @@ const website = shop.replace('href="/">Mission Control', `href="${controlOrigin.
 await rm(output, { recursive: true, force: true });
 await mkdir(output);
 await Promise.all([
-  writeFile(new URL("index.html", output), website),
+  writeFile(new URL("index.html", output), prelaunch),
   writeFile(new URL("shop.html", output), website),
   writeFile(new URL("prelaunch.html", output), prelaunch),
   cp(new URL("assets/", root), new URL("assets/", output), { recursive: true }),
