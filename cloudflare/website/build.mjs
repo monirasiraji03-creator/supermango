@@ -4,12 +4,14 @@ import { renderPrelaunch } from "./prelaunch.mjs";
 const root = new URL("../../", import.meta.url);
 const output = new URL("./dist/", import.meta.url);
 const prelaunch = renderPrelaunch();
+const english = renderPrelaunch("en");
 
 if (process.argv.includes("--prelaunch")) {
   await rm(output, { recursive: true, force: true });
   await mkdir(output);
   await Promise.all([
     writeFile(new URL("index.html", output), prelaunch),
+    writeFile(new URL("en.html", output), english),
     cp(new URL("assets/", root), new URL("assets/", output), { recursive: true }),
   ]);
   process.exit(0);
@@ -34,6 +36,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output);
 await Promise.all([
   writeFile(new URL("index.html", output), prelaunch),
+    writeFile(new URL("en.html", output), english),
   writeFile(new URL("shop.html", output), website),
   writeFile(new URL("prelaunch.html", output), prelaunch),
   cp(new URL("assets/", root), new URL("assets/", output), { recursive: true }),
