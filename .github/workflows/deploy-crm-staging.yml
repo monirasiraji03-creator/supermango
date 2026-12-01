@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
+      SM_CONTROL_STAGING_ORIGIN: https://super-mango-control-staging.minhazsiraji.workers.dev
       STAGING_URL: https://super-mango-crm-staging.minhazsiraji.workers.dev
       SM_WEBSITE_STAGING_ORIGIN: https://super-mango-website-staging.minhazsiraji.workers.dev
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_WEBSITE_STAGING_ACCOUNT_ID }}

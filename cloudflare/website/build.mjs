@@ -6,9 +6,13 @@ const crmOrigin = new URL(process.env.SM_CRM_STAGING_ORIGIN);
 if (crmOrigin.protocol !== "https:" || crmOrigin.href !== crmOrigin.origin + "/") {
   throw new Error("SM_CRM_STAGING_ORIGIN must be an HTTPS origin.");
 }
+const controlOrigin = new URL(process.env.SM_CONTROL_STAGING_ORIGIN);
+if (controlOrigin.protocol !== "https:" || controlOrigin.href !== controlOrigin.origin + "/") {
+  throw new Error("SM_CONTROL_STAGING_ORIGIN must be an HTTPS origin.");
+}
 
 const shop = await readFile(new URL("shop.html", root), "utf8");
-const website = shop.replaceAll(
+const website = shop.replace('href="/">Mission Control', `href="${controlOrigin.origin}/">Mission Control`).replaceAll(
   /href="\/(commerce-crm|commerce-lab)\.html"/g,
   (_, page) => `href="${crmOrigin.origin}/${page}.html"`,
 );
