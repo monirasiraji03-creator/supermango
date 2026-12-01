@@ -13,7 +13,7 @@ const packs = [
   ["১০", "Family XL", "বড় পরিবার ও অতিথি আপ্যায়নের জন্য"],
 ];
 
-const mango = "#e08f41";
+const mango = "#ffb52e";
 
 export function renderPrelaunch() {
   return `<!doctype html>
