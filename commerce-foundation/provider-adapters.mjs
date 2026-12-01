@@ -46,7 +46,7 @@ function paymentAmount(poisha) {
   return (poisha / 100).toFixed(2);
 }
 
-export function createSslcommerzSandbox({ storeId, storePassword, returnOrigin, fetcher }) {
+export function createSslcommerzSandbox({ storeId, storePassword, returnOrigin, notificationUrl, returnPath = "/payments", fetcher }) {
   credentials(storeId, storePassword);
   const callback = new URL(returnOrigin);
   if (callback.protocol !== "https:" || callback.href !== callback.origin + "/") {
@@ -61,10 +61,10 @@ export function createSslcommerzSandbox({ storeId, storePassword, returnOrigin, 
         tran_id: reference(transactionId),
         total_amount: paymentAmount(amountPoisha),
         currency: "BDT",
-        success_url: callback.origin + "/payments/success",
-        fail_url: callback.origin + "/payments/fail",
-        cancel_url: callback.origin + "/payments/cancel",
-        ipn_url: callback.origin + "/payments/ipn",
+        success_url: callback.origin + returnPath + "/success",
+        fail_url: callback.origin + returnPath + "/fail",
+        cancel_url: callback.origin + returnPath + "/cancel",
+        ipn_url: notificationUrl ?? callback.origin + "/payments/ipn",
         cus_name: field(customer.name, 50),
         cus_email: field(customer.email, 80),
         cus_add1: field(customer.address, 50),
