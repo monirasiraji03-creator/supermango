@@ -5,6 +5,9 @@ on:
     branches: [sm04/cloudflare-website-staging]
     paths:
       - .github/workflows/deploy-website-staging.yml
+      - cloudflare/website/**
+      - shop.html
+      - assets/**
   workflow_dispatch:
 
 permissions:
