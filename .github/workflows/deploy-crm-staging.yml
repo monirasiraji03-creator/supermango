@@ -5,6 +5,7 @@ on:
     branches: [sm04/cloudflare-website-staging]
     paths:
       - .github/workflows/deploy-crm-staging.yml
+      - commerce-crm.html
   workflow_dispatch:
 
 permissions:
