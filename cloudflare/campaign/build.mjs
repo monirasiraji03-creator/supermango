@@ -1,0 +1,2 @@
+import {mkdir,copyFile,rm} from "node:fs/promises";
+const out=new URL("./public/assets/",import.meta.url);await rm(new URL("./public/",import.meta.url),{recursive:true,force:true});await mkdir(out,{recursive:true});for(const n of ["sm-hero-original-v15.webp","sm-brand-emblem-v12.webp"])await copyFile(new URL("../../assets/"+n,import.meta.url),new URL(n,out));
