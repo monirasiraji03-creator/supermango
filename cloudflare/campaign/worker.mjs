@@ -51,4 +51,4 @@ export async function handle(req,env,fetcher=fetch){
   return page(env,u,{language:lang,notice:join?tr("আপনার অনুরোধ গ্রহণ করা হয়েছে। আগে নিবন্ধন করে থাকলে আগের রসিদ রাখুন।","Your request was received. If you already registered, keep your original receipt."):tr("সম্মতি প্রত্যাহারের অনুরোধ গ্রহণ করা হয়েছে।","Your withdrawal request was received."),receipt:join&&result.new_registration===true?receipt:""});
  }catch{return fail(tr("সেবা সাময়িকভাবে বন্ধ।","Service temporarily unavailable."),503)}
 }
-export default {fetch:handle};
+export default {fetch(req,env){return handle(req,env)}};
