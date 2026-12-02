@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { renderPrelaunch } from "./prelaunch.mjs";
+import { renderEnglishShop } from "./shop-english.mjs";
 
 const root = new URL("../../", import.meta.url);
 const output = new URL("./dist/", import.meta.url);
@@ -38,6 +39,7 @@ await Promise.all([
   writeFile(new URL("index.html", output), prelaunch),
     writeFile(new URL("en.html", output), english),
   writeFile(new URL("shop.html", output), website),
+  writeFile(new URL("shop-en.html", output), renderEnglishShop(website)),
   writeFile(new URL("prelaunch.html", output), prelaunch),
   cp(new URL("assets/", root), new URL("assets/", output), { recursive: true }),
 ]);
