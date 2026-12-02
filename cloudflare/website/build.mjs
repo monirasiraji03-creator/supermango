@@ -1,11 +1,13 @@
+import { addSupport } from "../campaign/support-widget.mjs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { renderPrelaunch } from "./prelaunch.mjs";
 import { renderEnglishShop } from "./shop-english.mjs";
 
 const root = new URL("../../", import.meta.url);
 const output = new URL("./dist/", import.meta.url);
-const prelaunch = renderPrelaunch();
-const english = renderPrelaunch("en");
+const contact = {whatsapp:process.env.SM_CUSTOMER_WHATSAPP||"",phone:process.env.SM_CUSTOMER_PHONE||""};
+const prelaunch = addSupport(renderPrelaunch(),{lang:"bn",dock:true,infoHref:"#season",...contact});
+const english = addSupport(renderPrelaunch("en"),{lang:"en",dock:true,infoHref:"#season",...contact});
 
 if (process.argv.includes("--prelaunch")) {
   await rm(output, { recursive: true, force: true });
@@ -38,8 +40,8 @@ await mkdir(output);
 await Promise.all([
   writeFile(new URL("index.html", output), prelaunch),
     writeFile(new URL("en.html", output), english),
-  writeFile(new URL("shop.html", output), website),
-  writeFile(new URL("shop-en.html", output), renderEnglishShop(website)),
+  writeFile(new URL("shop.html", output), addSupport(website,{lang:"bn",dock:true,infoHref:"/#season",...contact})),
+  writeFile(new URL("shop-en.html", output), addSupport(renderEnglishShop(website),{lang:"en",dock:true,infoHref:"/en.html#season",...contact})),
   writeFile(new URL("prelaunch.html", output), prelaunch),
   cp(new URL("assets/", root), new URL("assets/", output), { recursive: true }),
 ]);
