@@ -136,7 +136,7 @@ export function renderPrelaunch(language="bn") {
 .mobile-state:target{display:block;padding:24px;margin:20px 0;background:var(--plum);color:var(--cream);border-radius:12px;scroll-margin-top:80px}
 .mobile-state p{margin:8px 0 14px}
 @media(max-width:760px){
-body{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+body{padding-bottom:0}
 .announcement{font-size:10px;padding:6px 8px}
 .header{position:sticky;top:0;z-index:20}
 .header .nav{min-height:64px;flex-wrap:nowrap;justify-content:flex-start;gap:6px;padding:8px 14px}
@@ -155,7 +155,7 @@ body{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
 .mobile-menu[open] summary{color:var(--gold)}
 .mobile-menu nav{position:absolute;top:100%;left:0;right:0;background:var(--plum);padding:8px 18px 14px;border-top:1px solid #ffffff20;box-shadow:0 10px 20px #23061655}
 .mobile-menu nav a{display:block;padding:11px 4px;border-bottom:1px solid #ffffff20;font-size:15px}
-.mobile-bottom{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--plum);color:var(--cream);border-top:1px solid #ffffff22;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -3px 12px #23061628}
+.mobile-bottom{position:-webkit-sticky;position:sticky;bottom:0;left:0;right:0;width:100%;min-height:62px;z-index:1000;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--plum);color:var(--cream);border-top:1px solid #ffffff22;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -3px 12px #23061628}
 .mobile-bottom a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:48px;text-align:center;font-size:11px;line-height:1.2}
 .mobile-bottom svg{width:21px;height:21px}
 .mobile-bottom .bottom-home{color:var(--gold)}
@@ -169,6 +169,12 @@ body:has(#packs:target) .bottom-packs,body:has(#cart:target) .bottom-cart,body:h
 .hero-art{height:clamp(210px,68vw,320px);mask-image:linear-gradient(180deg,transparent,#000 18%);-webkit-mask-image:linear-gradient(180deg,transparent,#000 18%)}
 }
 @media(max-width:350px){.header .nav{padding-inline:9px;gap:4px}.header .brand{gap:4px}.header .brand img{width:28px;height:28px}.header .lang,.mobile-cart,.mobile-menu summary{min-width:35px;padding:4px}.mobile-bottom a{font-size:10px}}
+/* V1.7.1: keep the mobile dock in document flow at the footer, sticky to viewport while scrolling. */
+@media(max-width:760px){
+.mobile-bottom{visibility:visible;opacity:1;flex-shrink:0;isolation:isolate}
+.mobile-bottom a{min-width:0;white-space:normal}
+html{scroll-padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+}
 </style></head>
 <body id="top">
 <div class="announcement">${tr("২০২৭ মৌসুমের প্রস্তুতি চলছে • বাগান থেকে পরিবারের টেবিলে","Preparing for the 2027 season • From orchard to family table")}</div>
