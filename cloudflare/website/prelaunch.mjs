@@ -21,6 +21,14 @@ const icons = [
   '<path d="M20 5a5 5 0 0 0-8 2 5 5 0 0 0-8-2c-4 4 0 9 8 15 8-6 12-11 8-15Z"/>'
 ];
 const mango = "#ffb51f";
+const mobileIcons = {
+  home:'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3Z"/>',
+  packs:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  cart:'<path d="M5 8h14l2 13H3L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/>',
+  account:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'
+};
+const mobileIcon=(name)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+mobileIcons[name]+'</svg>';
 export function renderPrelaunch(language="bn") {
   const en=language==="en", tr=(bn,english)=>en?english:bn;
   const lang=en?"en":"bn";
@@ -123,6 +131,44 @@ export function renderPrelaunch(language="bn") {
 .fruitbody h3{padding:0;font-size:20px;line-height:1.3}
 .cultivar-link{font-size:12px;text-decoration:underline;text-underline-offset:3px;display:inline-block;margin-top:4px;line-height:1.4}
 @media(max-width:760px){.hero{background:#33091e}.packvisual{aspect-ratio:4/3}.fruitbody{padding:9px 10px 12px}.fruitbody h3{font-size:17px}.cultivar-link{font-size:11px}}
+/* V1.7 — approved mobile header and fixed bottom navigation */
+.mobile-cart,.mobile-menu,.mobile-bottom,.mobile-state{display:none}
+.mobile-state:target{display:block;padding:24px;margin:20px 0;background:var(--plum);color:var(--cream);border-radius:12px;scroll-margin-top:80px}
+.mobile-state p{margin:8px 0 14px}
+@media(max-width:760px){
+body{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+.announcement{font-size:10px;padding:6px 8px}
+.header{position:sticky;top:0;z-index:20}
+.header .nav{min-height:64px;flex-wrap:nowrap;justify-content:flex-start;gap:6px;padding:8px 14px}
+.header .brand{gap:7px;flex:1;min-width:0}
+.header .brand img{width:34px;height:34px;flex-shrink:0}
+.header .brand strong{font-size:clamp(12px,3.6vw,17px);white-space:nowrap}
+.header .brand small{font-size:clamp(5px,1.45vw,7px);letter-spacing:.12em;white-space:nowrap;margin-top:4px}
+.header .navlinks{display:none}
+.header .lang,.mobile-cart,.mobile-menu summary{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:42px;border:1px solid #ffffff32;border-radius:10px;padding:6px;color:var(--cream);flex-shrink:0}
+.mobile-cart{gap:3px;font-size:10px}
+.mobile-cart svg,.mobile-menu svg{width:20px;height:20px}
+.mobile-menu{display:block;flex-shrink:0}
+.mobile-menu summary{cursor:pointer;list-style:none}
+.mobile-menu summary::-webkit-details-marker{display:none}
+.mobile-menu summary:focus-visible{outline:2px solid var(--gold)}
+.mobile-menu[open] summary{color:var(--gold)}
+.mobile-menu nav{position:absolute;top:100%;left:0;right:0;background:var(--plum);padding:8px 18px 14px;border-top:1px solid #ffffff20;box-shadow:0 10px 20px #23061655}
+.mobile-menu nav a{display:block;padding:11px 4px;border-bottom:1px solid #ffffff20;font-size:15px}
+.mobile-bottom{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--plum);color:var(--cream);border-top:1px solid #ffffff22;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -3px 12px #23061628}
+.mobile-bottom a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-height:48px;text-align:center;font-size:11px;line-height:1.2}
+.mobile-bottom svg{width:21px;height:21px}
+.mobile-bottom .bottom-home{color:var(--gold)}
+body:has(#packs:target) .bottom-home,body:has(#cart:target) .bottom-home,body:has(#account:target) .bottom-home{color:var(--cream)}
+body:has(#packs:target) .bottom-packs,body:has(#cart:target) .bottom-cart,body:has(#account:target) .bottom-account{color:var(--gold)}
+#packs,#varieties,#story,#season,#contact{scroll-margin-top:78px}
+.hero-copy{padding-top:22px}
+.hero .actions{flex-direction:column;align-items:flex-start;gap:10px}
+.hero .actions .btn{min-height:44px;padding:10px 14px}
+.hero-note{margin-top:12px}
+.hero-art{height:clamp(210px,68vw,320px);mask-image:linear-gradient(180deg,transparent,#000 18%);-webkit-mask-image:linear-gradient(180deg,transparent,#000 18%)}
+}
+@media(max-width:350px){.header .nav{padding-inline:9px;gap:4px}.header .brand{gap:4px}.header .brand img{width:28px;height:28px}.header .lang,.mobile-cart,.mobile-menu summary{min-width:35px;padding:4px}.mobile-bottom a{font-size:10px}}
 </style></head>
 <body id="top">
 <div class="announcement">${tr("২০২৭ মৌসুমের প্রস্তুতি চলছে • বাগান থেকে পরিবারের টেবিলে","Preparing for the 2027 season • From orchard to family table")}</div>
@@ -130,6 +176,10 @@ export function renderPrelaunch(language="bn") {
 <a class="brand" href="#top"><img src="/assets/sm-brand-emblem-v12.webp" alt="" width="48" height="48"><span><strong>SUPER MANGO</strong><small>PREMIUM MANGO DELIGHTS</small></span></a>
 <nav class="navlinks" aria-label="${tr("স্টোরফ্রন্ট","Storefront")}"><a href="#top">${tr("হোম","Home")}</a><a href="#packs">${tr("আমের প্যাক","Packs")}</a><a href="#varieties">${tr("আমের জাত","Varieties")}</a><a href="#story">${tr("আমাদের গল্প","Our story")}</a><a href="#season">${tr("মৌসুমের খবর","Season news")}</a></nav>
 <a class="lang" href="${en?"/":"/en.html"}" hreflang="${en?"bn":"en"}" lang="${en?"bn":"en"}" aria-label="${en?"বাংলা":"English"}">${en?"বাংলা":"EN"}</a>
+<a class="mobile-cart" href="#cart" aria-label="${tr("কার্ট — এখন খালি","Cart — empty")}">${mobileIcon("cart")}<span>0</span></a>
+<details class="mobile-menu"><summary aria-label="${tr("মেনু","Menu")}">${mobileIcon("menu")}</summary><nav aria-label="${tr("মোবাইল মেনু","Mobile menu")}">
+<a href="#top">${tr("হোম","Home")}</a><a href="#packs">${tr("আমের প্যাক","Packs")}</a><a href="#varieties">${tr("আমের জাত","Varieties")}</a><a href="#story">${tr("আমাদের গল্প","Our story")}</a><a href="#season">${tr("মৌসুমের খবর","Season news")}</a><a href="#contact">${tr("যোগাযোগ","Contact")}</a>
+</nav></details>
 </div></header>
 <main>
 <section class="hero" aria-labelledby="hero-heading"><div class="wrap hero-inner"><div class="hero-copy">
@@ -152,6 +202,8 @@ export function renderPrelaunch(language="bn") {
 <article id="privacy" class="info"><h2>${tr("গোপনীয়তা","Privacy")}</h2><p>${tr("এই প্রাক-মৌসুম পেজে অর্ডার বা গ্রাহকের তথ্য জমা দেওয়ার ফর্ম নেই। চূড়ান্ত গোপনীয়তা নীতিমালা অর্ডার চালুর আগে প্রকাশ করা হবে।","This pre-season page has no ordering or customer data submission form. The final privacy policy will be published before ordering opens.")}</p></article>
 <article id="image-credits" class="info"><h2>${tr("ছবির উৎস","Image credits")}</h2><p><a href="https://mangomatch.org/explore/fruit-photos">MangoClassify-12, v1 — Ashraful Islam / research team (via MangoMatch)</a> · <a href="https://doi.org/10.34740/kaggle/dsv/12460544">dataset</a>. Gourmati: <a href="https://doi.org/10.17632/hp2cdckpdr.2">Ferdaus et al., MangoImageBD, V2 (2024)</a>, MangoOriginal/Gourmoti/Gourmoti_4036648.jpg. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. ${tr("কার্ডের জন্য প্রদর্শন বিন্যাস পরিবর্তিত।","Display framing adapted for the cards.")}</p></article>
 </section>
+<section class="mobile-state" id="cart" aria-labelledby="cart-title"><h2 id="cart-title">${tr("আপনার কার্ট","Your cart")}</h2><p>${tr("কার্ট এখন খালি। মৌসুমে অর্ডার চালু হলে প্যাক যোগ করতে পারবেন।","Your cart is empty. Add packs when seasonal ordering opens.")}</p><a class="btn gold" href="#packs">${tr("আমের প্যাক দেখুন","Explore packs")}</a></section>
+<section class="mobile-state" id="account" aria-labelledby="account-title"><h2 id="account-title">${tr("আমার অ্যাকাউন্ট","My account")}</h2><p>${tr("গ্রাহক অ্যাকাউন্ট ও অর্ডার সুবিধা মৌসুমে চালু হবে।","Customer accounts and ordering will open in season.")}</p><a class="btn gold" href="#season">${tr("মৌসুমের খবর","Season news")}</a></section>
 </div></main>
 <footer class="footer"><div class="wrap"><div class="footgrid">
 <div class="footbrand"><a class="brand" href="#top"><img src="/assets/sm-brand-emblem-v12.webp" alt="" width="48" height="48"><span><strong>SUPER MANGO</strong><small>PREMIUM MANGO DELIGHTS</small></span></a><p class="brand-tagline">Trust · Happiness · Love</p><p class="brand-motto">${tr("আম কিনুন নিশ্চিন্তে, আনন্দ ভাগ করুন পরিবারের সাথে।","Mangoes you can trust. Joy to share with family.")}</p></div>
@@ -159,5 +211,11 @@ export function renderPrelaunch(language="bn") {
 <div><h3>${tr("গ্রাহক সহায়তা","Customer care")}</h3><a href="#contact">${tr("যোগাযোগ","Contact")}</a><a href="#tracking">${tr("কুরিয়ার ট্র্যাকিং","Courier tracking")}</a><a href="#complaints">${tr("অভিযোগ ও সহায়তা","Complaints & support")}</a><a href="#privacy">${tr("গোপনীয়তা","Privacy")}</a></div>
 <div><h3>${tr("Super Mango সম্পর্কে","About Super Mango")}</h3><a href="#story">${tr("আমাদের গল্প","Our story")}</a><a href="#articles">${tr("ব্লগ ও আর্টিকেল","Blog & articles")}</a><a href="#image-credits">${tr("ছবির উৎস","Image credits")}</a></div>
 </div><div class="footbottom"><span>© 2027 Super Mango · Premium Mango Delights</span><span class="developer-credit">Developed by : <a href="https://agentsiraji.com">AgentSiraji.com</a> &nbsp; Contact: <a href="mailto:business@agentsiraji.com">business@agentsiraji.com</a></span><span aria-hidden="true"></span></div></div></footer>
+<nav class="mobile-bottom" aria-label="${tr("প্রধান মোবাইল নেভিগেশন","Main mobile navigation")}">
+<a class="bottom-home" href="#top">${mobileIcon("home")}<span>${tr("হোম","Home")}</span></a>
+<a class="bottom-packs" href="#packs">${mobileIcon("packs")}<span>${tr("আমের প্যাক","Packs")}</span></a>
+<a class="bottom-cart" href="#cart">${mobileIcon("cart")}<span>${tr("কার্ট","Cart")}</span></a>
+<a class="bottom-account" href="#account">${mobileIcon("account")}<span>${tr("আমার অ্যাকাউন্ট","My account")}</span></a>
+</nav>
 </body></html>`;
 }
