@@ -141,7 +141,28 @@ const labels={
   "লগইনের পর ডেটাবেজ থেকে মূল্য আসবে।": "Prices load from the database after sign-in.",
   " — সকল চার্জসহ মূল্য নির্বাচিত প্যাকের তালিকায় দেখুন।": " — see the selected pack for the inclusive price.",
   "পরীক্ষামূলক COD, ৳২০০ আংশিক অগ্রিম অথবা সম্পূর্ণ অগ্রিম বেছে নেওয়া যায়। প্রকৃত টাকা পাঠাবেন না।": "Choose test COD, BDT 200 partial advance or full advance. Do not send real money.",
-  "অপরিপক্ব আম ঘরের তাপমাত্রায় রাখুন; পেকে গেলে উপযুক্তভাবে সংরক্ষণ করুন।": "Keep unripe mangoes at room temperature and store appropriately when ripe."
+  "অপরিপক্ব আম ঘরের তাপমাত্রায় রাখুন; পেকে গেলে উপযুক্তভাবে সংরক্ষণ করুন।": "Keep unripe mangoes at room temperature and store appropriately when ripe.",
+  "ঠিকানা ও পেমেন্ট দেখুন": "Review address and payment",
+  "একসাথে COD টেস্ট অর্ডার": "Place grouped COD test order",
+  "একাধিক জাত ও প্যাক যোগ করুন। একই কার্টে সর্বোচ্চ ৮টি ভিন্ন জাত-প্যাক, প্রতিটিতে ১–১০টি প্যাক। একসাথে COD টেস্ট অর্ডারে প্রতিটি আইটেমের আলাদা উপ-অর্ডার তৈরি হবে। অন্য পেমেন্ট ও অফারের জন্য একক প্যাক টেস্ট করুন।": "Add different varieties and packs. Up to 8 distinct items with 1–10 packs each. Grouped COD checkout creates a separate child order for each item. Use single-pack testing for other payment methods and offers.",
+  "অর্ডারের ঠিকানা ও পেমেন্ট": "Order address and payment",
+  "একাধিক প্যাকের জন্য ঠিকানা নির্বাচন করে উপরের কার্ট থেকে একসাথে COD টেস্ট অর্ডার করুন। এই ফর্মের অর্ডার বাটন শুধু একক প্যাকের জন্য।": "Choose your address and use the cart's grouped COD button for multiple items. This form's order button is only for a single pack.",
+  "আগের গ্রুপ অর্ডার যাচাই করুন।": "Reconcile the previous group order first.",
+  "মজুত বা মূল্য যাচাই প্রয়োজন।": "Price or stock needs verification.",
+  "প্যাকের পরিমাণ": "Pack quantity",
+  "সরান": "Remove",
+  " ভিন্ন প্যাক · ": " distinct items · ",
+  " মোট প্যাক · ": " total packs · ",
+  "আগের গ্রুপ অর্ডার যাচাই করুন": "Reconcile previous group order",
+  "আগের গ্রুপ অর্ডারের ফল অনিশ্চিত। একই request দিয়ে আবার যাচাই করুন; নতুন অর্ডার তৈরি করবেন না।": "Previous group order is uncertain. Retry the same request; do not create a new order.",
+  "গ্রুপ অর্ডারে শুধু COD, কোনো কুপন নয়।": "Grouped orders use COD only, without coupons.",
+  "নির্বাচিত ঠিকানায় সব প্যাকের COD টেস্ট অর্ডার নিশ্চিত করবেন? প্রকৃত অর্ডার নয়।": "Confirm a COD test order for all packs at the selected address? This is not a real order.",
+  "COD TEST গ্রুপ সফল: ": "COD TEST group successful: ",
+  " উপ-অর্ডার · ": " child orders · ",
+  "কার্ট পুনরায় যাচাই করে অর্ডার করুন।": "Review your cart and try again.",
+  "একাধিক প্যাকের জন্য কার্টের গ্রুপ অর্ডার বাটন ব্যবহার করুন।": "Use the grouped order button in your cart for multiple packs.",
+  "একক অর্ডারের আগে কার্টের প্যাক ও পরিমাণ মিলিয়ে নিন।": "Match your cart pack and quantity before a single order.",
+  "ঠিকানা নির্বাচন করে কার্টের গ্রুপ অর্ডার বাটন ব্যবহার করুন।": "Choose your address, then use the grouped order button in the cart."
 };
 export function renderEnglishShop(source){
   const [markup,tail]=source.split("<script>");
