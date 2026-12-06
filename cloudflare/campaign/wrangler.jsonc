@@ -11,7 +11,7 @@
   },
   "vars": {
     "CAMPAIGN_OPEN": "false",
-    "MEASUREMENT_OPEN": "false"
+    "MEASUREMENT_OPEN": "true"
   },
   "keep_vars": true
 }

@@ -1,4 +1,4 @@
-import {measurementReady,measure,consentMarkup,clientScript} from "./measurement.mjs";
+import {measurementReady,measure,consentMarkup,clientScript,measureHealth} from "./measurement.mjs";
 import {addSupport} from "./support-widget.mjs";
 // Isolated public campaign site. No customer checkout/admin endpoints.
 const hostname="super-mango-campaign.minhazsiraji.workers.dev";
@@ -30,7 +30,7 @@ export async function handle(req,env,fetcher=fetch){
  if(req.method==="GET"&&u.pathname==="/")return page(env,u);
  if(u.pathname==="/measure")return measure(req,env,fetcher);
  if(req.method==="GET"&&u.pathname==="/analytics.js")return measurementReady(env)?new Response(clientScript,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}}):new Response("Not found",{status:404});
- if(req.method==="GET"&&u.pathname==="/status")return Response.json({ready:ready(env),orders:false,measurement:measurementReady(env)},{headers:{"Cache-Control":"no-store"}});
+ if(req.method==="GET"&&u.pathname==="/status"){const status={ready:ready(env),orders:false,measurement:measurementReady(env)};if(u.searchParams.get("measurement_health")==="1"){const h=await measureHealth(env,fetcher);status.measurement_db_configured=h.configured;status.measurement_db_enabled=h.enabled}return Response.json(status,{headers:{"Cache-Control":"no-store"}})}
  if(req.method!=="POST"||!["/join","/withdraw"].includes(u.pathname))return new Response("Not found",{status:404});
  if(!ready(env))return page(env,u,{notice:"Registration is not open yet.",status:503});
  if(req.headers.get("Origin")!==u.origin||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return new Response("Invalid request",{status:403});
