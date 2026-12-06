@@ -10,7 +10,8 @@
     "not_found_handling": "none"
   },
   "vars": {
-    "CAMPAIGN_OPEN": "false"
+    "CAMPAIGN_OPEN": "false",
+    "MEASUREMENT_OPEN": "false"
   },
   "keep_vars": true
 }
