@@ -6,6 +6,8 @@ on:
     paths:
       - .github/workflows/deploy-crm-staging.yml
       - commerce-crm.html
+      - commerce-foundation/**
+      - cloudflare/crm/**
   workflow_dispatch:
 
 permissions:
