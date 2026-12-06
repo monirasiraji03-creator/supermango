@@ -1,0 +1,53 @@
+create schema if not exists sm_insights_v23;
+revoke all on schema sm_insights_v23 from public,anon,authenticated;
+grant usage on schema sm_insights_v23 to authenticated;
+create or replace function sm_insights_v23.report(p jsonb) returns jsonb language plpgsql stable security invoker set search_path='' as $$
+declare
+ mode text:=coalesce(p->>'mode','live'); ds text:=coalesce(p->>'dataset','orders');
+ d1 date:=coalesce((p->>'from')::date,(now() at time zone 'Asia/Dhaka')::date-29); d2 date:=coalesce((p->>'to')::date,(now() at time zone 'Asia/Dhaka')::date);
+ grp text:=coalesce(p->>'group_by','channel'); filters jsonb:=coalesce(p->'filters','{}'::jsonb); needle text:=lower(coalesce(p->>'search',''));
+ off integer:=coalesce((p->>'offset')::int,0); lim integer:=coalesce((p->>'limit')::int,25); start_at timestamptz; end_at timestamptz; prev_at timestamptz; result jsonb;
+ dims text[]:=array['channel','status','variety','pack','method','source','campaign','language','region','locality','kind'];
+begin
+ if jsonb_typeof(p) is distinct from 'object' or length(p::text)>6000 or mode not in ('live','test') or ds not in ('orders','leads','messages','events','conversions','inventory','followups','complaints','ledger','profiles') or not grp=any(dims) or off not between 0 and 1000000 or lim not in (25,50,100) or length(needle)>80 or jsonb_typeof(filters)<>'object' then raise exception 'INVALID_FILTER';end if;
+ if exists(select 1 from jsonb_each(filters) f where not f.key=any(dims) or jsonb_typeof(f.value)<>'string' or length(f.value#>>'{}')>150) then raise exception 'INVALID_FILTER';end if;
+ if d2-d1 not between 0 and 365 then raise exception 'DATE_RANGE_1_TO_366_DAYS';end if;
+ start_at:=d1::timestamp at time zone 'Asia/Dhaka'; end_at:=(d2+1)::timestamp at time zone 'Asia/Dhaka';prev_at:=(d1-(d2-d1+1))::timestamp at time zone 'Asia/Dhaka';
+ if (mode='live' and ds not in ('leads','messages')) or (mode='test' and ds in ('leads','messages')) then
+ return jsonb_build_object('available',false,'reason','No verified source for this mode. Missing data is not zero.','dataset',ds,'mode',mode);
+ end if;
+ with base as materialized (
+ select o.created_at stamp,jsonb_build_object('id',o.id::text,'channel',o.channel,'status',o.state,'variety',coalesce(o.variety,'generic'),'pack',o.kg::text,'method',o.method,'quantity',o.qty,'kg',o.kg*o.qty,'amount_poisha',o.total_poisha,'product_poisha',o.product_net_poisha,'received_poisha',coalesce(r.paid,0),'paid_delivered',o.state='delivered' and coalesce(r.paid,0)>=o.total_poisha,'risk',o.risk) rec
+ from sm_commerce_preview.orders o left join lateral (select sum(rr.amount_poisha) paid from sm_commerce_preview.receipts rr where rr.order_id=o.id)r on true where mode='test' and ds='orders' and o.created_at>=prev_at and o.created_at<end_at
+ union all select l.created_at,jsonb_build_object('id',l.id::text,'channel','website','status',l.state,'pack',l.pack_kg::text,'source',l.source,'campaign',l.campaign,'language',l.lang,'quantity',1) from sm_campaign_v20.leads l where mode='live' and ds='leads' and l.created_at>=prev_at and l.created_at<end_at
+ union all select m.received_at,jsonb_build_object('id',m.id::text,'channel',m.channel,'kind',m.kind,'status',case when t.unread then 'unread' when t.needs_reply then 'needs_reply' else 'handled' end,'thread_id',m.thread_id::text,'quantity',1) from sm_live_crm_v22.messages m join sm_live_crm_v22.threads t on t.id=m.thread_id where mode='live' and ds='messages' and m.received_at>=prev_at and m.received_at<end_at
+ union all select e.created_at,jsonb_build_object('id',e.event_id,'channel',coalesce(o.channel,'unknown'),'status','test_recorded','kind',e.kind,'variety',coalesce(o.variety,'generic'),'pack',o.kg::text,'method',o.method,'order_id',e.order_id::text,'quantity',1,'amount_poisha',e.value_poisha) from sm_commerce_preview.events e left join sm_commerce_preview.orders o on o.id=e.order_id where mode='test' and ds='events' and e.test_only and e.created_at>=prev_at and e.created_at<end_at
+ union all select c.created_at,jsonb_build_object('id',c.event_id||':'||c.destination,'channel',c.channel,'status',c.state,'source',c.destination,'kind','conversion_queue','campaign','commerce_preview','order_id',c.order_id::text,'quantity',1,'amount_poisha',c.net_poisha) from sm_commerce_preview.conversion_queue c where mode='test' and ds='conversions' and c.test_only and c.created_at>=prev_at and c.created_at<end_at
+ union all select c.created_at,jsonb_build_object('id',c.event_ref::text||':'||c.destination,'channel','omnichannel','status',c.state,'source',c.destination,'kind','conversion_queue','campaign','omnichannel_preview','order_id',c.order_id::text,'quantity',1,'amount_poisha',c.net_poisha) from sm_omnichannel_v7.conversion_queue c where mode='test' and ds='conversions' and c.test_only and c.created_at>=prev_at and c.created_at<end_at
+ union all select now(),jsonb_build_object('id',v.variety||':'||v.kg,'variety',v.variety,'pack',v.kg::text,'status',case when not coalesce(r.enabled,false) then 'disabled' when least(v.stock,c.stock)<=0 then 'out_of_stock' else 'available' end,'quantity',case when r.enabled then least(v.stock,c.stock) else 0 end,'unit_price_poisha',v.inclusive_poisha,'variant_stock',v.stock,'shared_pack_stock',c.stock) from sm_commerce_preview.variety_prices v join sm_commerce_preview.varieties r on r.code=v.variety join sm_commerce_preview.catalog c on c.kg=v.kg where mode='test' and ds='inventory'
+ union all select f.due_at,jsonb_build_object('id',f.conversation_id::text||':'||f.due_at::text,'status',f.state,'kind','followup','quantity',1,'outbound_enabled',f.outbound_enabled) from sm_sales_assistant_v5.followups f where mode='test' and ds='followups' and f.test_only and f.due_at>=prev_at and f.due_at<end_at
+ union all select c.created_at,jsonb_build_object('id',c.id::text,'kind',c.kind,'channel',coalesce(o.channel,'unknown'),'variety',coalesce(o.variety,'generic'),'pack',o.kg::text,'order_id',c.order_id::text,'quantity',1) from sm_commerce_preview.complaints c left join sm_commerce_preview.orders o on o.id=c.order_id where mode='test' and ds='complaints' and c.created_at>=prev_at and c.created_at<end_at
+ union all select l.created_at,jsonb_build_object('id',l.id::text,'kind',l.action,'channel',coalesce(o.channel,'unknown'),'variety',coalesce(o.variety,'generic'),'pack',o.kg::text,'order_id',l.order_id::text,'amount_poisha',l.amount_poisha,'product_poisha',l.product_poisha,'quantity',l.qty) from sm_aftersales_v100.ledger l left join sm_commerce_preview.orders o on o.id=l.order_id where mode='test' and ds='ledger' and l.test_only and l.created_at>=prev_at and l.created_at<end_at
+ union all select x.created_at,jsonb_build_object('id',x.id::text,'region',x.district,'locality',x.thana,'status',case when x.marketing_consent then 'consented' else 'not_consented' end,'quantity',1) from sm_commerce_preview.profiles x where mode='test' and ds='profiles' and x.created_at>=prev_at and x.created_at<end_at
+ ), matched as materialized (
+ select stamp,rec from base b where not exists(select 1 from jsonb_each_text(filters) f where f.value<>'' and f.value is distinct from b.rec->>f.key) and (needle='' or position(needle in lower(coalesce(rec->>'id','')))>0 or position(needle in lower(coalesce(rec->>'order_id','')))>0)
+ ), current_rows as materialized (select stamp,rec from matched where ds='inventory' or (stamp>=start_at and stamp<end_at)),
+ totals as (select count(*) records,coalesce(sum((rec->>'quantity')::bigint),0) quantity,coalesce(sum((rec->>'kg')::bigint),0) kg,coalesce(sum((rec->>'amount_poisha')::bigint) filter(where rec->>'status' is distinct from 'cancelled'),0) amount_poisha,coalesce(sum((rec->>'product_poisha')::bigint) filter(where rec->>'status' is distinct from 'cancelled'),0) product_poisha,coalesce(sum((rec->>'received_poisha')::bigint),0) received_poisha,count(*) filter(where rec->>'status'='cancelled') cancelled,count(*) filter(where rec->>'status'='delivered') delivered,count(*) filter(where rec->>'paid_delivered'='true') paid_delivered,coalesce(sum((rec->>'product_poisha')::bigint) filter(where rec->>'paid_delivered'='true'),0) verified_product_poisha,count(*) filter(where rec->>'status'='qualified') qualified,count(*) filter(where rec->>'status'='withdrawn') withdrawn,count(distinct rec->>'thread_id') threads from current_rows),
+ option_rows as (select d.key,jsonb_agg(d.val order by d.val) vals from (select distinct k.key,b.rec->>k.key val from base b cross join unnest(dims) k(key) where (ds='inventory' or (b.stamp>=start_at and b.stamp<end_at)) and b.rec->>k.key is not null) d group by d.key),
+ groups as (select coalesce(rec->>grp,'unspecified') label,count(*) records from current_rows group by 1 order by count(*) desc,1 limit 100),
+ daily as (select (stamp at time zone 'Asia/Dhaka')::date as report_date,count(*) records from current_rows where ds<>'inventory' group by 1 order by 1),
+ page as (select rec||jsonb_build_object('date',stamp) item from current_rows order by stamp desc,rec->>'id' asc offset off limit lim)
+ select jsonb_build_object('available',true,'mode',mode,'dataset',ds,'from',d1,'to',d2,'snapshot',ds='inventory','summary',to_jsonb(totals),'previous_records',case when ds='inventory' then null else (select count(*) from matched where stamp>=prev_at and stamp<start_at) end,'breakdown',coalesce((select jsonb_agg(to_jsonb(g)) from groups g),'[]'::jsonb),'daily',coalesce((select jsonb_agg(to_jsonb(d) order by d.report_date) from daily d),'[]'::jsonb),'options',coalesce((select jsonb_object_agg(key,vals) from option_rows),'{}'::jsonb),'rows',coalesce((select jsonb_agg(item) from page),'[]'::jsonb),'offset',off,'limit',lim) into result from totals;
+ return result;
+end $$;
+revoke all on function sm_insights_v23.report(jsonb) from public,anon,authenticated;
+create or replace function sm_insights_v23.admin(p jsonb) returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not exists(select 1 from public.sm_members m where m.user_id=auth.uid() and m.active and m.role='admin') then raise exception 'NOT_AUTHORIZED' using errcode='42501';end if;
+ return sm_insights_v23.report(p);
+end $$;
+revoke all on function sm_insights_v23.admin(jsonb) from public,anon,authenticated;
+grant execute on function sm_insights_v23.admin(jsonb) to authenticated;
+create or replace function public.sm_insights_report_v23(p jsonb) returns jsonb language sql stable security invoker set search_path='' as $$select sm_insights_v23.admin(p)$$;
+revoke all on function public.sm_insights_report_v23(jsonb) from public,anon,authenticated;
+grant execute on function public.sm_insights_report_v23(jsonb) to authenticated;
