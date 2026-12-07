@@ -1,6 +1,7 @@
 import { posts } from "./blog-content.mjs";
 
 const blogTitle = "আমের গাইড";
+const organicSignupPath = "/?ref=SM-DEC-07&utm_source=chatgpt.com#priority";
 const heroImage = "/assets/sm-hero-original-v15.webp";
 const postPath = post => "/blog/" + post.slug;
 export const blogPaths = ["/blog", ...posts.map(postPath)];
@@ -42,7 +43,7 @@ ${schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replac
 <h1>${blogTitle}</h1><p class="intro">কোন আম কখন আসে, কাঁচা নাকি পাকা কিনবেন এবং খাওয়ার জন্য কখন প্রস্তুত থাকবে, জেনে নিন।</p>
 <ul class="cards">${posts.map(item => `<li class="card"><p class="category">${escape(item.category)}</p><h2><a href="${postPath(item)}">${escape(item.title)}</a></h2><p>${escape(item.description)}</p></li>`).join("")}</ul>`;
   const signup = registrationOpen ? `
-<aside class="cta"><h2>আপনার পছন্দের আমের আগাম খবর পান</h2><p>Priority Club-এ মিষ্টি কাঁচা আম বা পাকা আমের পছন্দ জানান।</p><a href="/?utm_source=blog&amp;utm_campaign=${post?.slug ?? "mango-guide"}#priority">Priority Club-এ যোগ দিন</a></aside>` : "";
+<aside class="cta"><h2>আপনার পছন্দের আমের আগাম খবর পান</h2><p>Priority Club-এ মিষ্টি কাঁচা আম বা পাকা আমের পছন্দ জানান।</p><a href="${escape((origin ?? "") + organicSignupPath)}">Priority Club-এ যোগ দিন</a></aside>` : "";
   return new Response(`<!doctype html>
 <html lang="bn-BD"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#36081f">
 <title>${escape(title)} | Super Mango</title><meta name="description" content="${escape(description)}">${social}

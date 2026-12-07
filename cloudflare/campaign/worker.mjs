@@ -19,13 +19,14 @@ const key="sb_publishable_IebVrXKD6Mmup8Vw5imMHQ_S-qX9GIK";
 const sitekey="0x4AAAAAAGcXo2vlAC4cnxCZ";
 const consentVersion="SM-WAITLIST-2026-12-02";
 const safe=(s,max=60)=>typeof s==="string"&&new RegExp("^[A-Za-z0-9_-]{1,"+max+"}$").test(s)?s:"direct";
+const leadSource=s=>s==="chatgpt.com"?"chatgpt":safe(s,40);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const headers={"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","X-Frame-Options":"DENY","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'none'; img-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"};
 const v3=env=>env.SM_PRIORITY_PROFILE_V3==="true";
 const ready=env=>(!v3(env)||env.SM_PRIORITY_SYNC_READY==="true")&&env.CAMPAIGN_OPEN==="true"&&typeof env.WORKER_KEY==="string"&&/^[0-9a-f]{64}$/.test(env.WORKER_KEY)&&typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>10;
 const packs=[[3,"Discovery","প্রথমবার চেখে দেখার জন্য","For your first taste"],[5,"Small Family","ছোট পরিবারের জন্য","For a small family"],[10,"Medium Family","পরিবার ও অতিথির জন্য","For family and guests"],[20,"Big Family","বড় পরিবারের আয়োজন","For large family gatherings"]];
 function page(env,u,{notice="",receipt="",status=200,language=null}={}){
- const en=(language||u.searchParams.get("lang"))==="en",lang=en?"en":"bn",tr=(bn,enText)=>en?enText:bn,open=ready(env),source=safe(u.searchParams.get("utm_source"),40),campaign=safe(u.searchParams.get("ref")||u.searchParams.get("utm_campaign"));
+ const en=(language||u.searchParams.get("lang"))==="en",lang=en?"en":"bn",tr=(bn,enText)=>en?enText:bn,open=ready(env),source=leadSource(u.searchParams.get("utm_source")),campaign=safe(u.searchParams.get("ref")||u.searchParams.get("utm_campaign"));
  const alternate=new URL(u);alternate.pathname="/";alternate.searchParams.set("lang",en?"bn":"en");alternate.hash="";
  const challenge='<div class="cf-turnstile" data-sitekey="'+sitekey+'" data-action="sm_waitlist" data-language="'+lang+'"></div>';
  const hidden='<input type="hidden" name="lang" value="'+lang+'"><input type="hidden" name="source" value="'+esc(source)+'"><input type="hidden" name="campaign" value="'+esc(campaign)+'">';
@@ -74,7 +75,7 @@ export async function handle(req,env,fetcher=fetch){
   const vr=await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:token}),signal:AbortSignal.timeout(8000)});
   const v=await vr.json();if(!vr.ok||v.success!==true||v.hostname!==u.hostname||v.action!=="sm_waitlist")return fail(tr("নিরাপত্তা যাচাই ব্যর্থ। আবার চেষ্টা করুন।","Security check failed. Try again."),403);
   const common={ip_hash:await ipHash(env.WORKER_KEY,ip),receipt};
-  const payload=join?{...common,...profile,phone,pack_kg:kg,lang,source:safe(p.get("source"),40),campaign:safe(p.get("campaign")),consent:true}:common;
+  const payload=join?{...common,...profile,phone,pack_kg:kg,lang,source:leadSource(p.get("source")),campaign:safe(p.get("campaign")),consent:true}:common;
   const r=await fetcher(endpoint,{method:"POST",headers:{"apikey":key,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,op:join?"join":"withdraw",payload}),signal:AbortSignal.timeout(8000)});
   if(!r.ok)return fail(tr("সেবা সাময়িকভাবে বন্ধ।","Service temporarily unavailable."),503);
   const result=await r.json();if(result?.ok!==true)return fail(tr("এখন আর অনুরোধ নেওয়া যাচ্ছে না। পরে চেষ্টা করুন।","Request limit reached. Try again later."),429);
