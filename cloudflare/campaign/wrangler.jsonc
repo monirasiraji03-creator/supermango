@@ -10,7 +10,7 @@
     "not_found_handling": "none"
   },
   "vars": {
-    "CAMPAIGN_OPEN": "false",
+    // CAMPAIGN_OPEN is managed on the Worker and retained by keep_vars.
     "MEASUREMENT_OPEN": "true",
     "SM_CAMPAIGN_ALLOWED_HOSTS": "supermangobd.com,super-mango-campaign.minhazsiraji.workers.dev",
     "SM_CAMPAIGN_CANONICAL_ORIGIN": "https://supermangobd.com"
