@@ -2,7 +2,7 @@ import {districts,upazilas} from "./priority-geography.mjs";
 import {calendar} from "./priority-calendar.mjs";
 const e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 export const consentVersion="SM-WAITLIST-V4-2026-12-07";
-export const varieties=[["gobindobhog","গোবিন্দভোগ","Gobindobhog"],["gopalbhog","গোপালভোগ","Gopalbhog"],["himsagar","হিমসাগর","Himsagar"],["langra","ল্যাংড়া","Langra"],["haribhanga","হাঁড়িভাঙ্গা","Haribhanga"],["amrapali","আম্রপালি","Amrapali"],["fazli","ফজলি","Fazli"],["bari4","বারি আম-৪","BARI-4"],["gourmati","গৌড়মতি","Gourmati"],["ashwina","আশ্বিনা","Ashwina"],["nak_fozli","নাক ফজলি","Nak-Fozli"],["banana_mango","কলা আম","Banana Mango"],["unsure","এখনো ঠিক করিনি","Not sure yet"]];
+export const varieties=[["gobindobhog","গোবিন্দভোগ","Gobindobhog"],["gopalbhog","গোপালভোগ","Gopalbhog"],["himsagar","হিমসাগর","Himsagar"],["langra","ল্যাংড়া","Langra"],["haribhanga","হাঁড়িভাঙ্গা","Haribhanga"],["amrapali","আম্রপালি","Amrapali"],["fazli","ফজলি","Fazli"],["bari4","বারি আম-৪","BARI-4"],["gourmati","গৌড়মতি","Gourmati"],["ashwina","আশ্বিনা","Ashwina"],["nak_fozli","নাক ফজলি","Nak-Fozli"],["banana_mango","বানানা আম","Banana Mango"],["unsure","এখনো ঠিক করিনি","Not sure yet"]];
 const types=[["green_sweet","মিষ্টি ও মচমচে কাঁচা আম","Sweet crunchy green mango"],["green_sour","টক কাঁচা আম (আচার/রান্না)","Sour green mango (pickle/cooking)"],["ripe","পাকা আম","Ripe mango"],["unsure","এখনো ঠিক করিনি","Not sure yet"]];
 const clean=(s,min,max)=>typeof s==="string"&&s.trim().length>=min&&s.trim().length<=max&&!/[\u0000-\u001f\u007f<>]/.test(s);
 export function parsePriority(p){

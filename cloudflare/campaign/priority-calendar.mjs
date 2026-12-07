@@ -1,7 +1,7 @@
 // Editable, versioned tentative calendar; reference start dates from 2026, not confirmed 2027 dates.
 export const calendar=[
   {"bn":"নাক ফজলি","en":"Nak-Fozli","period_bn":"সময় নিশ্চিত করা হবে","period_en":"Timing to be confirmed","reference_bn":"বিশেষ জাত · সংগ্রহের সময় যাচাই বাকি","reference_en":"Special variety · harvest timing unconfirmed"},
-  {"bn":"কলা আম","en":"Banana Mango","period_bn":"সময় নিশ্চিত করা হবে","period_en":"Timing to be confirmed","reference_bn":"বিশেষ জাত · সংগ্রহের সময় যাচাই বাকি","reference_en":"Special variety · harvest timing unconfirmed"},
+  {"bn":"বানানা আম","en":"Banana Mango","period_bn":"সময় নিশ্চিত করা হবে","period_en":"Timing to be confirmed","reference_bn":"বিশেষ জাত · সংগ্রহের সময় যাচাই বাকি","reference_en":"Special variety · harvest timing unconfirmed"},
   {
     "bn": "মিষ্টি কাঁচা আম",
     "en": "Sweet green mango",
