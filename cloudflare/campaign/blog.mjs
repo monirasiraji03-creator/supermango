@@ -7,7 +7,20 @@ const postPath = post => "/blog/" + post.slug;
 export const blogPaths = ["/blog", ...posts.map(postPath)];
 
 const styles = `
-*{box-sizing:border-box}body{margin:0;background:#fff7e7;color:#36081f;font:17px/1.75 "Hind Siliguri",system-ui,sans-serif}a{color:inherit;text-underline-offset:3px}a:focus-visible{outline:2px solid #9c5000;outline-offset:4px}header,footer{background:#36081f;color:#ffe3a4}.wrap{width:min(100% - 32px,760px);margin-inline:auto}.nav{min-height:64px;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font:bold 16px Georgia,serif}.brand img{width:34px;height:34px;object-fit:contain}main{min-height:65vh;padding-block:34px 52px}h1,h2{line-height:1.25}h1{font-size:clamp(2.2rem,7vw,3.6rem);margin:.2em 0 .35em}h2{font-size:1.45rem;margin:1.45em 0 .45em}p{margin:.65em 0 1em}.intro{font-size:1.2rem}.category{font-size:.95rem;font-weight:600;color:#754300}.cards{list-style:none;display:grid;gap:14px;padding:0}.card,.cta{border:1px solid #e9cb9d;border-radius:12px;padding:18px;background:#fff0cf}.card h2,.cta h2{margin:.35em 0}.card p{margin-bottom:0}table{width:100%;border-collapse:collapse;font-size:.95rem}th,td{padding:8px;text-align:left;border-bottom:1px solid #dfbd89}caption{text-align:left;font-weight:700;padding-bottom:6px}thead{background:#ffe1a4}.article-contents{margin:22px 0;padding:14px 18px;border-left:3px solid #b76a13;background:#fff0cf}.article-contents ul{margin:4px 0;padding-inline-start:22px}.variety-name{display:block;color:#754300;font-size:.82em;font-weight:500}.sources{font-size:.94em}.cta{margin-top:32px}.cta a{display:inline-block;background:#36081f;color:#fff4d7;border-radius:8px;padding:10px 16px;text-decoration:none;font-weight:700}footer .wrap{padding-block:18px}@media(max-width:420px){th,td{padding:6px}}
+*{box-sizing:border-box}body{margin:0;background:#fff7e7;color:#36081f;font:17px/1.75 "Hind Siliguri",system-ui,sans-serif}a{color:inherit;text-underline-offset:3px}a:focus-visible{outline:2px solid #9c5000;outline-offset:4px}header,footer{background:#36081f;color:#ffe3a4}.wrap{width:min(100% - 32px,760px);margin-inline:auto}.nav{min-height:64px;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font:bold 16px Georgia,serif}.brand img{width:34px;height:34px;object-fit:contain}main{min-height:65vh;padding-block:34px 52px}h1,h2{line-height:1.25}h1{font-size:clamp(2.2rem,7vw,3.6rem);margin:.2em 0 .35em}h2{font-size:1.45rem;margin:1.45em 0 .45em}p{margin:.65em 0 1em}.intro{font-size:1.2rem}.category{font-size:.95rem;font-weight:600;color:#754300}.cards{list-style:none;display:grid;gap:14px;padding:0}.card,.cta{border:1px solid #e9cb9d;border-radius:12px;padding:18px;background:#fff0cf}.card h2,.cta h2{margin:.35em 0}.card p{margin-bottom:0}table{width:100%;border-collapse:collapse;font-size:.95rem}th,td{padding:8px;text-align:left;border-bottom:1px solid #dfbd89}caption{text-align:left;font-weight:700;padding-bottom:6px}thead{background:#ffe1a4}.article-contents{margin:22px 0;padding:14px 18px;border-left:3px solid #b76a13;background:#fff0cf}.article-contents ul{margin:4px 0;padding-inline-start:22px}.variety-name{display:block;color:#754300;font-size:.82em;font-weight:500}.sources{font-size:.94em}.cta{margin-top:32px}footer .wrap{padding-block:18px}@media(max-width:420px){th,td{padding:6px}}
+.priority-cta{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:50px;max-width:100%;padding:11px 20px;border:1px solid #ad5400;border-radius:10px;background:#ffad25 linear-gradient(120deg,#ffdc67 0%,#ffb52a 48%,#ff9518 100%);color:#36081f;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;box-shadow:0 4px 0 #ad5400,0 8px 18px #a8530038}
+.priority-cta--intro{margin:8px 0 18px}
+.priority-cta:hover,.priority-cta:focus-visible{background:#ffc84a linear-gradient(120deg,#ffe887,#ffae20);box-shadow:0 4px 0 #ad5400,0 8px 20px #a8530059}
+.priority-cta:focus-visible{outline:3px solid #36081f;outline-offset:5px}
+.priority-cta:active{box-shadow:0 2px 0 #ad5400}
+@media(prefers-reduced-motion:no-preference){
+  .priority-cta{transition:transform 160ms ease,box-shadow 160ms ease}
+  .priority-cta:hover{transform:translateY(-2px)}
+  .priority-cta:active{transform:translateY(2px)}
+  .priority-cta--intro::before{content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 35%,#fff6bd 50%,transparent 65%);transform:translateX(-110%);animation:mango-cta-shine 1150ms 350ms ease-out 1}
+  @keyframes mango-cta-shine{to{transform:translateX(110%)}}
+}
+
 `;
 
 export function blogPage(path, origin, registrationOpen, headers, escape) {
@@ -38,12 +51,16 @@ export function blogPage(path, origin, registrationOpen, headers, escape) {
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:image" content="${escape(origin + heroImage)}">
 ${schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, "\\u003c") + "</script>" : ""}` : "";
+  const signupHref = escape((origin ?? "") + organicSignupPath);
+  const signupButton = (intro = false) => registrationOpen
+    ? `<a class="priority-cta${intro ? ' priority-cta--intro' : ''}" href="${signupHref}">${intro ? 'Priority Club-এ আগাম খবর পান' : 'Priority Club-এ যোগ দিন'}<span aria-hidden="true">→</span></a>`
+    : "";
   const content = post ? `
-<article><p class="category">${escape(post.category)} · Super Mango</p><h1>${escape(title)}</h1>${post.content}</article>` : `
-<h1>${blogTitle}</h1><p class="intro">কোন আম কখন আসে, কাঁচা নাকি পাকা কিনবেন এবং খাওয়ার জন্য কখন প্রস্তুত থাকবে, জেনে নিন।</p>
+<article><p class="category">${escape(post.category)} · Super Mango</p><h1>${escape(title)}</h1>${signupButton(true)}${post.content}</article>` : `
+<h1>${blogTitle}</h1><p class="intro">কোন আম কখন আসে, কাঁচা নাকি পাকা কিনবেন এবং খাওয়ার জন্য কখন প্রস্তুত থাকবে, জেনে নিন।</p>${signupButton(true)}
 <ul class="cards">${posts.map(item => `<li class="card"><p class="category">${escape(item.category)}</p><h2><a href="${postPath(item)}">${escape(item.title)}</a></h2><p>${escape(item.description)}</p></li>`).join("")}</ul>`;
   const signup = registrationOpen ? `
-<aside class="cta"><h2>আপনার পছন্দের আমের আগাম খবর পান</h2><p>Priority Club-এ মিষ্টি কাঁচা, টক কাঁচা বা পাকা আমের পছন্দ জানান।</p><a href="${escape((origin ?? "") + organicSignupPath)}">Priority Club-এ যোগ দিন</a></aside>` : "";
+<aside class="cta"><h2>আপনার পছন্দের আমের আগাম খবর পান</h2><p>Priority Club-এ মিষ্টি কাঁচা, টক কাঁচা বা পাকা আমের পছন্দ জানান।</p>${signupButton()}</aside>` : "";
   return new Response(`<!doctype html>
 <html lang="bn-BD"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#36081f">
 <title>${escape(title)} | Super Mango</title><meta name="description" content="${escape(description)}">${social}

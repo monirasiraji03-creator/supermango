@@ -31,7 +31,9 @@ test("blog and both articles are linked, server-rendered and canonically listed"
     const html = await response.text();
     assert.match(html, /<article>.*<h1>/);
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'));
-    assert.ok(html.includes(organicHref));
+    assert.equal(html.split('href="' + organicHref + '"').length - 1, 2);
+    assert.match(html, /<\/h1><a class="priority-cta priority-cta--intro"/);
+    assert.match(html, /@media\(prefers-reduced-motion:no-preference\)/);
     assert.ok(sitemap.includes("<loc>" + origin + path + "</loc>"));
     assert.ok(index.includes('href="' + path + '"'));
     const structured = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
