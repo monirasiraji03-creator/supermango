@@ -41,8 +41,8 @@ export const posts = [
 <nav class="article-contents" aria-label="এই গাইডে"><strong>এই গাইডে</strong><ul><li><a href="#calendar">১৭ জাতের সংগ্রহ ক্যালেন্ডার</a></li><li><a href="#regions">রংপুর ও চাঁপাইনবাবগঞ্জ</a></li><li><a href="#planning">২০২৭-এর জন্য কেনার পরিকল্পনা</a></li></ul></nav>
 <h2 id="calendar">আম সংগ্রহের ক্যালেন্ডার <span lang="en">(Harvest Calendar)</span></h2>
 <p>এই টেবিলে ২০২৬ সালের জেলা প্রশাসনের ঘোষিত <strong>সংগ্রহ শুরুর তারিখ</strong> দেওয়া হয়েছে। দাগ (—) দিয়ে বোঝানো হয়েছে ওই জেলার জন্য ব্যবহৃত সূত্রে জাতটির তারিখ পাওয়া যায়নি।</p>
-<table><caption>রাজশাহী, নওগাঁ ও সাতক্ষীরায় ১৭ জাত ও ধরনের আমের ২০২৬ সংগ্রহসূচি</caption><thead><tr><th scope="col">জাত / ধরন</th><th scope="col">রাজশাহী</th><th scope="col">নওগাঁ</th><th scope="col">সাতক্ষীরা</th></tr></thead>
-<tbody>${calendarRows}</tbody></table>
+<div class="table-scroll" role="region" aria-labelledby="harvest-table-caption" tabindex="0"><table><caption id="harvest-table-caption">রাজশাহী, নওগাঁ ও সাতক্ষীরায় ১৭ জাত ও ধরনের আমের ২০২৬ সংগ্রহসূচি</caption><thead><tr><th scope="col">জাত / ধরন</th><th scope="col">রাজশাহী</th><th scope="col">নওগাঁ</th><th scope="col">সাতক্ষীরা</th></tr></thead>
+<tbody>${calendarRows}</tbody></table></div>
 <p class="sources">ক্যালেন্ডারের সূত্র <a href="${rajshahiSource}">রাজশাহী (বাসস)</a>, <a href="${naogaonSource}">নওগাঁ (বাসস)</a>, <a href="${naogaonCrossCheck}">নওগাঁর বাংলা প্রতিবেদন (প্রথম আলো)</a> ও <a href="${satkhiraSource}">সাতক্ষীরা (The Business Standard)</a>।</p>
 <h2 id="regions">রংপুর ও চাঁপাইনবাবগঞ্জে আম কবে খুঁজবেন?</h2>
 <p><strong>রংপুরের হাঁড়িভাঙা (Haribhanga)।</strong> ২০২৬ সালে রংপুরের মিঠাপুকুরে এই জাতের আনুষ্ঠানিক সংগ্রহ ও বাজারজাত শুরু হয় ১৫ জুন। টেবিলে নওগাঁর সূচিতে একই জাতের জন্য ১০ জুন দেওয়া আছে। জাতের নামের পাশাপাশি জেলা জানা থাকলে সময়ের এই পার্থক্যটি বোঝা যায়। <a href="${rangpurSource}">রংপুরের সংগ্রহ শুরুর প্রতিবেদন (বাসস)</a>।</p>
@@ -66,10 +66,10 @@ export const posts = [
     content: `<p class="intro">লবণ-মরিচ দিয়ে মচমচে খাওয়ার জন্য মিষ্টি কাঁচা আম, আচারের জন্য টক কাঁচা আম, আর সরাসরি কেটে খাওয়া বা জুসের জন্য পাকা আম বাছুন। অনলাইনে অর্ডারের আগে বিক্রেতাকে বলুন আমটি <strong>কীভাবে ও কবে খাবেন</strong>।</p>
 <nav class="article-contents" aria-label="এই গাইডে"><strong>এই গাইডে</strong><ul><li><a href="#comparison">তিন ধরনের আমের তুলনা</a></li><li><a href="#checklist">অর্ডারের আগে ৫টি প্রশ্ন</a></li><li><a href="#ripeness">পাকাভাব ও ঘরে রাখার নিয়ম</a></li></ul></nav>
 <h2 id="comparison">কোন ধরনের আম কোন কাজে ভালো?</h2>
-<table><caption>স্বাদ, ব্যবহার ও অর্ডারের ভাষা</caption><thead><tr><th scope="col">ধরন</th><th scope="col">যেভাবে খাবেন</th><th scope="col">বিক্রেতাকে যা বলবেন</th></tr></thead><tbody>
+<div class="table-scroll" role="region" aria-labelledby="buying-table-caption" tabindex="0"><table><caption id="buying-table-caption">স্বাদ, ব্যবহার ও অর্ডারের ভাষা</caption><thead><tr><th scope="col">ধরন</th><th scope="col">যেভাবে খাবেন</th><th scope="col">বিক্রেতাকে যা বলবেন</th></tr></thead><tbody>
 <tr><th scope="row">মিষ্টি কাঁচা <small class="variety-name" lang="en">Sweet green mango</small></th><td>লবণ-মরিচ, সালাদ বা মচমচে স্ন্যাকস</td><td>“শক্ত অবস্থায় কাটব। এই ব্যাচের স্বাদ মিষ্টি নাকি টক-মিষ্টি?”</td></tr>
 <tr><th scope="row">টক কাঁচা <small class="variety-name" lang="en">Sour green mango</small></th><td>আচার, টক ডাল, চাটনি</td><td>“আচারের জন্য টক ও শক্ত আম চাই।”</td></tr>
-<tr><th scope="row">পাকা <small class="variety-name" lang="en">Ripe mango</small></th><td>স্লাইস, জুস বা ডেজার্ট</td><td>“পৌঁছানোর দিন কয়টি আম কেটে খাওয়া যাবে?”</td></tr></tbody></table>
+<tr><th scope="row">পাকা <small class="variety-name" lang="en">Ripe mango</small></th><td>স্লাইস, জুস বা ডেজার্ট</td><td>“পৌঁছানোর দিন কয়টি আম কেটে খাওয়া যাবে?”</td></tr></tbody></table></div>
 <h2>পছন্দের জাত কীভাবে বাছবেন?</h2>
 <p>প্রথম দিকের মৌসুমি প্যাকের জন্য গোপালভোগ ও হিমসাগর, জুনের প্যাকের জন্য ল্যাংড়া, হাঁড়িভাঙা, আম্রপালি ও বানানা আম, আর পরের দিকের জন্য ফজলি, বারি আম-৪ ও আশ্বিনা খুঁজে দেখতে পারেন। ফজলি আর নাক-ফজলি আলাদা নামে তালিকাভুক্ত। অর্ডারের সময় পুরো নাম ও উৎপাদনের জেলা চাইলে ভুল জাত বাছার ঝুঁকি কমে।</p>
 <p>কাঁচা অবস্থায় স্বাদ জানতে চাইলে “এই জাত মিষ্টি কি?” প্রশ্নের সঙ্গে যোগ করুন “এই ব্যাচ কাঁচা অবস্থায় কেটে চেখেছেন কি?” একই জাতের পাকা ফলের স্বাদ আর ওই ব্যাচের কাঁচা ফলের স্বাদ আলাদা হতে পারে। <a href="/blog/bangladesh-mango-season">১৭ জাতের জেলা ও সংগ্রহসূচি দেখুন</a>।</p>
