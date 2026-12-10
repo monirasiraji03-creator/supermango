@@ -294,10 +294,132 @@ const researchUpdates = {
     ],sources:[jamalpur19]
   }
 };
+const searchSpellings = {
+  "gobindobhog-mango": [
+    "গোবিন্দ ভোগ",
+    "গোবিন্দভোগ",
+    "গোবিন্দভোগ আম",
+    "Gobindobhog",
+    "Gobindabhog",
+    "Gobinda Bhog",
+    "Gobindo Bhog",
+    "Govindobhog",
+    "Govind Bhog"
+  ],
+  "gopalbhog-mango": [
+    "গোপালভোগ",
+    "গোপাল ভোগ",
+    "গোপালভোগ আম",
+    "Gopalbhog",
+    "Gopal Bhog",
+    "Gopalbhoga",
+    "Gopalvog"
+  ],
+  "himsagar-mango": [
+    "হিমসাগর",
+    "হিম সাগর",
+    "হিমসাগর আম",
+    "Himsagar",
+    "Him Sagar",
+    "Himshagar",
+    "Himshagor"
+  ],
+  "langra-mango": [
+    "ল্যাংড়া",
+    "ল্যাংরা",
+    "লেংড়া",
+    "Langra",
+    "Langda",
+    "Langara",
+    "Langra Aam"
+  ],
+  "haribhanga-mango": [
+    "হাঁড়িভাঙ্গা",
+    "হাঁড়িভাঙা",
+    "হাড়িভাঙ্গা",
+    "হাড়িভাঙা",
+    "Haribhanga",
+    "Harivanga",
+    "Haribanga",
+    "Harivanga Aam"
+  ],
+  "amrapali-mango": [
+    "আম্রপালি",
+    "আম্রপালী",
+    "আমরাপালি",
+    "Amrapali",
+    "Amropali",
+    "Amrapalee",
+    "Amra Pali"
+  ],
+  "fazli-mango": [
+    "ফজলি",
+    "ফজলী",
+    "ফাজলি",
+    "Fazli",
+    "Fozli",
+    "Fazlee",
+    "Fazali"
+  ],
+  "bari-aam-4-mango": [
+    "বারি আম-৪",
+    "বারি আম ৪",
+    "বারি আম চার",
+    "বারি আম-4",
+    "BARI Aam-4",
+    "BARI Mango 4",
+    "BARI Am 4",
+    "BARI Mango-4"
+  ],
+  "gourmati-mango": [
+    "গৌড়মতি",
+    "গৌরমতি",
+    "গৌড়মতী",
+    "Gourmati",
+    "Gourmoti",
+    "Gaurmati",
+    "Gaurmoti",
+    "Gour Mati"
+  ],
+  "ashwina-mango": [
+    "আশ্বিনা",
+    "আশ্বীনা",
+    "আশিনা",
+    "আশ্বিনার আম",
+    "Ashwina",
+    "Ashina",
+    "Aswina",
+    "Assina",
+    "Ashvina"
+  ],
+  "nak-fazli-mango": [
+    "নাক ফজলি",
+    "নাকফজলি",
+    "নাক ফজলী",
+    "নাক-ফজলি",
+    "Nak Fazli",
+    "Nak Fozli",
+    "Nak-Fazli",
+    "Nak-Fozli",
+    "Nakfazli"
+  ],
+  "banana-mango": [
+    "বানানা আম",
+    "বানানা ম্যাঙ্গো",
+    "বানানা ম্যাংগো",
+    "ব্যানানা আম",
+    "Banana Mango",
+    "Banana Aam",
+    "Banana Mangoo"
+  ]
+};
 for (const variety of varieties) {
   const extra = researchUpdates[variety.slug];
   if (!extra) throw new Error("Missing research for " + variety.slug);
   variety.facts.push(...extra.facts);
+  const spellings = searchSpellings[variety.slug];
+  if (!spellings) throw new Error("Missing search spellings for " + variety.slug);
+  variety.sections.push(["এই আমের নাম কীভাবে লেখা হয়?", "বাংলা, ইংরেজি ও উচ্চারণভিত্তিক টাইপিংয়ে এই জাতের নামের সম্ভাব্য রূপ: " + spellings.join(" / ") + "। এগুলো অনুসন্ধানের সুবিধার্থে দেওয়া বানান; সবগুলো প্রমিত বা সরকারি নাম নয়। জাতের পরিচয় ও উৎস মিলিয়ে নিন।"]);
   variety.sections.push(...extra.sections, ["ব্রিক্স (TSS) ও মোট চিনি কি একই?", "না। রিফ্র্যাক্টোমিটারে মাপা TSS দ্রবীভূত পদার্থের সূচক; এতে চিনির পাশাপাশি অন্যান্য দ্রবণীয় উপাদানও থাকে। মোট চিনি নির্ধারণে আলাদা রাসায়নিক বিশ্লেষণ প্রয়োজন। এখানে প্রকাশিত গবেষণার নমুনা, বছর ও উৎস আলাদা রাখা হয়েছে। এগুলো Super Mango-এর নিজস্ব ব্যাচ পরীক্ষার ফল নয়।"]);
   variety.sources = [...new Map([...variety.sources,...extra.sources].map(s => [s.url,s])).values()];
 }
