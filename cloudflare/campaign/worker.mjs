@@ -4,6 +4,7 @@ import {blogImages,blogPage,blogPaths} from "./blog.mjs";
 import {addSupport} from "./support-widget.mjs";
 // Isolated public campaign site. No customer checkout/admin endpoints.
 const hostname="super-mango-campaign.minhazsiraji.workers.dev";
+const indexNowKey="17b3515dd3dcbe62311a975140ce4c4b";
 const allowedHosts=env=>String(env.SM_CAMPAIGN_ALLOWED_HOSTS||hostname).split(",").map(h=>h.trim().toLowerCase()).filter(Boolean);
 function canonicalOrigin(env){
  try{const u=new URL(env.SM_CAMPAIGN_CANONICAL_ORIGIN);return u.protocol==="https:"&&u.origin===env.SM_CAMPAIGN_CANONICAL_ORIGIN&&allowedHosts(env).includes(u.hostname)?u.origin:null}catch{return null}
@@ -41,6 +42,9 @@ export async function handle(req,env,fetcher=fetch){
  const u=new URL(req.url);
  if(!allowedHosts(env).includes(u.hostname))return new Response("Not found",{status:404});
  const canonical=canonicalOrigin(env);
+ if(req.method==="GET"&&canonical===u.origin&&u.pathname==="/"+indexNowKey+".txt"){
+  return new Response(indexNowKey,{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"public, max-age=300","X-Robots-Tag":"noindex"}});
+ }
  if(req.method==="GET"&&u.pathname==="/robots.txt"&&canonical)return new Response("User-agent: *\nDisallow: /status\nDisallow: /measure\nDisallow: /join\nDisallow: /withdraw\nSitemap: "+canonical+"/sitemap.xml\n",{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"public, max-age=300"}});
  if(req.method==="GET"&&u.pathname==="/sitemap.xml"&&canonical){
   const urls=["/","/?lang=en",...blogPaths].map(path=>{
