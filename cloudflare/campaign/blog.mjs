@@ -55,6 +55,8 @@ export function blogPage(path, origin, registrationOpen, headers, escape) {
     author: { "@type": "Organization", name: "Super Mango", url: origin + "/" },
     publisher: { "@type": "Organization", "@id": origin + "/#organization", name: "Super Mango", url: origin + "/" },
     ...(image ? { image: { "@type": "ImageObject", url: origin + photoPath, width: image.width, height: image.height, caption: image.alt, creditText: image.author, license: image.licenseUrl, acquireLicensePage: image.source, identifier: image.original } } : {}),
+    ...(post.datePublished ? { datePublished: post.datePublished } : {}),
+    ...(post.sources && !post.cultivar ? { citation: post.sources.map(source => source.url) } : {}),
     ...(post.cultivar ? {
       about: { "@type": "Thing", name: post.cultivar, alternateName: post.english },
       dateModified: "2026-12-10",
@@ -87,9 +89,11 @@ ${schema ? structured(schema) + structured(breadcrumb) : ""}` : "";
   const cards = entries => entries.map(item => `<li class="card"><p class="category">${escape(item.category)}</p><h2><a href="${postPath(item)}">${escape(item.title)}</a></h2><p>${escape(item.description)}</p></li>`).join("");
   const related = post?.related?.map(slug => posts.find(item => item.slug === slug)) ?? [];
   const answer = post?.answer ? `<p class="intro">${escape(post.answer)}</p>` : "";
+  const comparisons = editorialGuides.filter(item => item.datePublished === "2026-12-11");
+  const comparisonNav = post?.cultivar || post?.slug === "bangladesh-mango-season" ? `<section><h2>আমের তুলনামূলক গাইড</h2><ul>${comparisons.map(item => `<li><a href="${postPath(item)}">${escape(item.title)}</a></li>`).join("")}</ul></section>` : "";
   const content = post ? `
 <article><p class="category">${escape(post.category)} · Super Mango</p><h1>${escape(title)}</h1>${signupButton(true)}${answer}${photo}${post.content}
-${related.length ? `<section aria-labelledby="related-guides"><h2 id="related-guides">এই জাতের সঙ্গে তুলনা করুন</h2><ul>${related.map(item => `<li><a href="${postPath(item)}">${escape(item.title)}</a></li>`).join("")}</ul></section>` : ""}</article>` : `
+${related.length ? `<section aria-labelledby="related-guides"><h2 id="related-guides">এই জাতের সঙ্গে তুলনা করুন</h2><ul>${related.map(item => `<li><a href="${postPath(item)}">${escape(item.title)}</a></li>`).join("")}</ul></section>` : ""}${comparisonNav}</article>` : `
 <h1>${blogTitle}</h1><p class="intro">কোন আম কখন আসে, কাঁচা নাকি পাকা কিনবেন এবং খাওয়ার জন্য কখন প্রস্তুত থাকবে, জেনে নিন।</p>${signupButton(true)}
 <ul class="cards">${cards(editorialGuides)}</ul><h2 id="varieties">জাতভিত্তিক আমের গাইড</h2><ul class="cards variety-entries" aria-labelledby="varieties">${cards(varietyGuides)}</ul>`;
   const signup = registrationOpen ? `
