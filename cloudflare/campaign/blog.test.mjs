@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { access } from "node:fs/promises";
 import { handle } from "./worker.mjs";
+import { varieties } from "./priority-v3.mjs";
+import { varietyGuides } from "./mango-variety-guides.mjs";
 
 const origin = "https://supermangobd.com";
 const organicPath = "/?ref=SM-DEC-07&utm_source=chatgpt.com#priority";
@@ -53,6 +56,41 @@ test("blog redirects known trailing slashes and preserves closed registration an
   assert.equal(await head.text(), "");
   assert.equal((await request("/blog/missing/")).status, 404);
   assert.equal((await request("/blog", env, "POST")).status, 404);
+});
+
+test("each named Priority Club variety has a distinct, linked, credited and indexable article", async () => {
+  const expected = varieties.filter(([key]) => key !== "unsure").map(([, name]) => name);
+  assert.deepEqual(varietyGuides.map(guide => guide.cultivar).sort(), expected.sort());
+  assert.equal(new Set(varietyGuides.map(guide => guide.slug)).size, expected.length);
+  assert.equal(new Set(varietyGuides.map(guide => guide.title)).size, expected.length);
+  assert.equal(new Set(varietyGuides.map(guide => guide.description)).size, expected.length);
+  const index = await (await request("/blog")).text();
+  const calendar = await (await request("/blog/bangladesh-mango-season")).text();
+  const sitemap = await (await request("/sitemap.xml")).text();
+  for (const guide of varietyGuides) {
+    const path = "/blog/" + guide.slug;
+    const { image } = guide;
+    await access(new URL("../.." + image.path, import.meta.url));
+    assert.ok(index.includes('href="' + path + '"'));
+    assert.ok(calendar.includes('href="' + path + '"'));
+    assert.ok(sitemap.includes("<loc>" + origin + path + "</loc><image:image><image:loc>" + origin + image.path));
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-robots-tag"), null);
+    const html = await response.text();
+    assert.match(html, /lang="bn-BD"/);
+    assert.equal((html.match(/<h1>/g) ?? []).length, 1);
+    assert.ok(html.includes('alt="' + image.alt + '"'));
+    assert.ok(html.includes(image.licenseUrl));
+    assert.ok(html.includes(organicHref));
+    const [article, breadcrumb] = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)]
+      .map(match => JSON.parse(match[1]));
+    assert.equal(article.mainEntityOfPage, origin + path);
+    assert.equal(article.image.url, origin + image.path);
+    assert.equal(article.about.name, guide.cultivar);
+    assert.ok(article.citation.length >= 3);
+    assert.equal(breadcrumb.itemListElement.at(-1).item, origin + path);
+  }
 });
 
 

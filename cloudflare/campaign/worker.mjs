@@ -1,6 +1,6 @@
 import {calendarMarkup,profileFields,parsePriority,priorityClient} from "./priority-v3.mjs";
 import {measurementReady,measure,consentMarkup,clientScript,measureHealth} from "./measurement.mjs";
-import {blogPage,blogPaths} from "./blog.mjs";
+import {blogImages,blogPage,blogPaths} from "./blog.mjs";
 import {addSupport} from "./support-widget.mjs";
 // Isolated public campaign site. No customer checkout/admin endpoints.
 const hostname="super-mango-campaign.minhazsiraji.workers.dev";
@@ -42,7 +42,14 @@ export async function handle(req,env,fetcher=fetch){
  if(!allowedHosts(env).includes(u.hostname))return new Response("Not found",{status:404});
  const canonical=canonicalOrigin(env);
  if(req.method==="GET"&&u.pathname==="/robots.txt"&&canonical)return new Response("User-agent: *\nDisallow: /status\nDisallow: /measure\nDisallow: /join\nDisallow: /withdraw\nSitemap: "+canonical+"/sitemap.xml\n",{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"public, max-age=300"}});
- if(req.method==="GET"&&u.pathname==="/sitemap.xml"&&canonical)return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+["/","/?lang=en",...blogPaths].map(path=>'<url><loc>'+esc(canonical+path)+'</loc></url>').join("")+'</urlset>',{headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
+ if(req.method==="GET"&&u.pathname==="/sitemap.xml"&&canonical){
+  const urls=["/","/?lang=en",...blogPaths].map(path=>{
+   const image=blogImages.get(path);
+   const imageEntry=image?'<image:image><image:loc>'+esc(canonical+image)+'</image:loc></image:image>':"";
+   return '<url><loc>'+esc(canonical+path)+'</loc>'+imageEntry+'</url>';
+  }).join("");
+  return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+urls+'</urlset>',{headers:{"Content-Type":"application/xml; charset=utf-8","Cache-Control":"public, max-age=300"}});
+ }
  if((req.method==="GET"||req.method==="HEAD")&&(u.pathname==="/blog"||u.pathname.startsWith("/blog/"))){
   const path=u.pathname.replace(/\/$/,"");
   const response=blogPage(path,canonical,ready(env),headers,esc);

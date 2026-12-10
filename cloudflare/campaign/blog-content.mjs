@@ -7,6 +7,15 @@ const chapaiSource = "https://www.bssnews.net/bangla/national/306519";
 const ripenessSource = "https://www.mango.org/choose-a-mango/";
 const storageSource = "https://www.mango.org/ripening-and-storing-mangos/";
 
+const varietySlugs = new Map([
+  ["গোবিন্দভোগ", "gobindobhog-mango"], ["গোপালভোগ", "gopalbhog-mango"],
+  ["হিমসাগর / ক্ষীরসাপাত", "himsagar-mango"], ["নাক-ফজলি", "nak-fazli-mango"],
+  ["ল্যাংড়া", "langra-mango"], ["হাঁড়িভাঙা", "haribhanga-mango"],
+  ["বানানা আম", "banana-mango"], ["আম্রপালি", "amrapali-mango"],
+  ["ফজলি", "fazli-mango"], ["বারি আম-৪", "bari-aam-4-mango"],
+  ["আশ্বিনা", "ashwina-mango"], ["গৌড়মতি", "gourmati-mango"],
+]);
+
 const harvestDates = [
   ["গুটি", "Guti", "১৫ মে", "২২ মে", ""],
   ["গোবিন্দভোগ", "Gobindobhog", "", "", "৫ মে"],
@@ -27,9 +36,11 @@ const harvestDates = [
   ["বারি আম-১১", "BARI Aam-11", "সারা বছর সংগ্রহের অনুমতি", "", ""],
 ];
 
-const calendarRows = harvestDates.map(([variety, english, ...dates]) =>
-  `<tr><th scope="row">${variety}<small class="variety-name" lang="en">${english}</small></th>${dates.map(date => `<td>${date || '<span aria-label="উৎসে তারিখ নেই">—</span>'}</td>`).join("")}</tr>`
-).join("");
+const calendarRows = harvestDates.map(([variety, english, ...dates]) => {
+  const slug = varietySlugs.get(variety);
+  const label = slug ? `<a href="/blog/${slug}">${variety}</a>` : variety;
+  return `<tr><th scope="row">${label}<small class="variety-name" lang="en">${english}</small></th>${dates.map(date => `<td>${date || '<span aria-label="উৎসে তারিখ নেই">—</span>'}</td>`).join("")}</tr>`;
+}).join("");
 
 export const posts = [
   {
