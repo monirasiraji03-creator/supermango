@@ -1,0 +1,89 @@
+const graphOrigin = "https://graph.facebook.com";
+const graphId = value => typeof value === "string" && /^\d{1,30}$/.test(value);
+
+export function readLeadChanges(entries, page) {
+  const changes = entries.flatMap(entry => entry?.id === page && Array.isArray(entry.changes)
+    ? entry.changes.filter(change => change?.field === "leadgen").map(change => change.value)
+    : []);
+  if (changes.length > 20 || changes.some(change => !graphId(change?.leadgen_id) ||
+    !graphId(change.form_id) || change.page_id !== page)) {
+    throw Error("INVALID_LEADGEN_EVENT");
+  }
+  return changes;
+}
+
+function leadConfig(env) {
+  const token = env("SM_LIVE_LEADGEN_PAGE_ACCESS_TOKEN");
+  const version = env("SM_LIVE_LEADGEN_GRAPH_VERSION");
+  const form = env("SM_LIVE_LEADGEN_FORM_ID");
+  const base = env("SUPABASE_URL");
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!token || !/^v\d+\.\d+$/.test(version || "") || !graphId(form) || !base || !key) {
+    throw Error("LEADGEN_CONFIG_REQUIRED");
+  }
+  return { token, version, form, base, key };
+}
+
+function fields(data) {
+  const values = new Map();
+  for (const field of data) {
+    if (typeof field?.name !== "string" || !Array.isArray(field.values)) continue;
+    const value = field.values[0];
+    if (typeof value === "string") values.set(field.name, value.trim().slice(0, 254));
+  }
+  const name = (values.get("full_name") || [values.get("first_name"), values.get("last_name")].filter(Boolean).join(" ")).slice(0, 150);
+  return { name, phone: (values.get("phone_number") || "").slice(0, 45), email: values.get("email") || "" };
+}
+
+export async function backfillLeadAds(ids, env, fetcher) {
+  const { form } = leadConfig(env);
+  const page = env("SM_LIVE_MESSENGER_ACCOUNT_REF");
+  if (!graphId(page) || !Array.isArray(ids) || ids.length < 1 || ids.length > 20 || !ids.every(graphId)) {
+    throw Error("INVALID_BACKFILL_IDS");
+  }
+  return importLeadAds(ids.map(leadgen_id => ({ form_id: form, leadgen_id })), page, env, fetcher);
+}
+
+export async function importLeadAds(changes, page, env, fetcher) {
+  if (env("SM_LIVE_LEADGEN_ENABLED") !== "true") throw Error("LEADGEN_DISABLED");
+  const config = leadConfig(env);
+  const ids = [...new Set(changes.filter(change => change.form_id === config.form).map(change => change.leadgen_id))];
+  let skipped = changes.length - ids.length;
+  const rows = [];
+  for (let start = 0; start < ids.length; start += 5) {
+    const batch = await Promise.all(ids.slice(start, start + 5).map(async id => {
+      const url = new URL(graphOrigin + "/" + config.version + "/" + id);
+      url.searchParams.set("fields", "id,form_id,ad_id,is_organic,created_time,field_data");
+      const response = await fetcher(url, {
+        headers: { Authorization: "Bearer " + config.token },
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!response.ok) throw Error("LEADGEN_GRAPH_UNAVAILABLE");
+      const lead = await response.json();
+      if (lead.id !== id || lead.form_id !== config.form) throw Error("LEADGEN_IDENTITY_UNVERIFIED");
+      // Meta's testing tool produces organic leads with no associated ad.
+      // This integration imports paid-form leads only.
+      if (lead.is_organic === true || !graphId(lead.ad_id)) return null;
+      if (!Array.isArray(lead.field_data) || !Number.isFinite(Date.parse(lead.created_time))) {
+        throw Error("LEADGEN_RECORD_INVALID");
+      }
+      return { id, page_id: page, form_id: config.form, ad_id: lead.ad_id, submitted_at: lead.created_time, ...fields(lead.field_data) };
+    }));
+    rows.push(...batch.filter(Boolean));
+    skipped += batch.filter(item => item === null).length;
+  }
+  if (!rows.length) return { accepted: 0, duplicates: 0, skipped };
+  const response = await fetcher(config.base + "/rest/v1/rpc/sm_meta_leads_ingest_v1", {
+    method: "POST",
+    headers: { apikey: config.key, Authorization: "Bearer " + config.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_rows: rows }),
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw Error("LEADGEN_PERSISTENCE_UNAVAILABLE");
+  const result = await response.json();
+  if (!Number.isSafeInteger(result.accepted) || !Number.isSafeInteger(result.duplicates) ||
+    result.accepted < 0 || result.duplicates < 0 || result.accepted + result.duplicates !== rows.length) {
+    throw Error("LEADGEN_PERSISTENCE_UNVERIFIED");
+  }
+  return { accepted: result.accepted, duplicates: result.duplicates, skipped };
+}
