@@ -120,3 +120,37 @@ test("organic tracking reaches the join RPC in its accepted source format", asyn
   assert.equal(payload.source, "chatgpt");
   assert.equal(payload.campaign, "SM-DEC-07");
 });
+
+
+test("five comparison guides have distinct canonical URLs, citations, index links and CTA", async () => {
+  const slugs = ["sweetest-mango-in-bangladesh","mango-sweetness-nutrition-comparison","low-fiber-mango-varieties","bangladesh-mango-season-2027","best-mango-for-family"];
+  const index = await (await request("/blog")).text();
+  const sitemap = await (await request("/sitemap.xml")).text();
+  const variety = await (await request("/blog/haribhanga-mango")).text();
+  const calendar = await (await request("/blog/bangladesh-mango-season")).text();
+  for (const slug of slugs) {
+    const path = "/blog/"+slug;
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-robots-tag"), null);
+    const html = await response.text();
+    assert.ok(index.includes('href="'+path+'"'));
+    assert.ok(variety.includes('href="'+path+'"'));
+    assert.ok(calendar.includes('href="'+path+'"'));
+    assert.ok(sitemap.includes("<loc>"+origin+path+"</loc>"));
+    assert.equal((html.match(/<h1>/g) ?? []).length, 1);
+    assert.ok(html.includes('rel="canonical" href="'+origin+path+'"'));
+    assert.equal(html.split('href="'+organicHref+'"').length-1,2);
+    const [article,breadcrumb] = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)].map(m=>JSON.parse(m[1]));
+    assert.equal(article["@type"], "BlogPosting");
+    assert.equal(article.mainEntityOfPage, origin+path);
+    assert.equal(article.datePublished, "2026-12-11");
+    assert.ok(article.citation.length>=3);
+    assert.equal(breadcrumb.itemListElement.at(-1).item,origin+path);
+    assert.ok(html.includes("/blog#varieties"));
+  }
+  const compare = await (await request("/blog/mango-sweetness-nutrition-comparison")).text();
+  for (const guide of varietyGuides) assert.ok(compare.includes('/blog/'+guide.slug));
+  const forecast = await (await request("/blog/bangladesh-mango-season-2027")).text();
+  assert.ok(forecast.includes("২০২৭-এর ঘোষণা নয়"));
+});
