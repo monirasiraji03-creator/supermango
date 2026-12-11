@@ -1,5 +1,3 @@
-[Reading 102 lines from start (total: 102 lines, 0 remaining)]
-
 const graphOrigin = "https://graph.facebook.com";
 const graphId = value => typeof value === "string" && /^\d{1,30}$/.test(value);
 
@@ -102,5 +100,3 @@ export async function importLeadAds(changes, page, env, fetcher) {
   }
   return { accepted: result.accepted, duplicates: result.duplicates, skipped };
 }
-
-[executed on device: TL-MRCMinhaz-LP (433f35e7-920d-4b17-8ccc-bfb152c8c09a)]
