@@ -16,7 +16,7 @@ export async function handle(request, env, fetcher = fetch) {
   });
   const reply = (value, status = 200) => new Response(JSON.stringify(value), { status, headers });
   if (origin) {
-    if (origin !== allowedOrigin) return reply({ error: "ORIGIN_DENIED" }, 403);
+    if (origin !== allowedOrigin && origin !== "https://crm.supermangobd.com") return reply({ error: "ORIGIN_DENIED" }, 403);
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type");
     headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
@@ -64,6 +64,22 @@ export async function handle(request, env, fetcher = fetch) {
       datasetMatches: env("META_DATASET_ID") === Dataset,
       capiTokenPresent: Boolean(env("META_CAPI_ACCESS_TOKEN"))
     });
+  }
+  if (op === "lead_form") {
+    const pageToken=env("SM_LIVE_LEADGEN_PAGE_ACCESS_TOKEN"), graph=env("SM_LIVE_LEADGEN_GRAPH_VERSION"), form=env("SM_LIVE_LEADGEN_FORM_ID"), page=env("SM_LIVE_MESSENGER_ACCOUNT_REF");
+    if(!pageToken||!/^v\d+\.0$/.test(graph??"")||!/^\d{1,30}$/.test(form??"")||!/^\d{1,30}$/.test(page??""))return reply({error:"LEAD_FORM_CONFIGURATION_REQUIRED"},503);
+    try{
+      const endpoint=new URL("https://graph.facebook.com/"+graph+"/"+form);
+      endpoint.searchParams.set("fields","id,page_id,name,status,questions,privacy_policy_url,legal_content");
+      const response=await fetcher(endpoint,{method:"GET",headers:{Authorization:"Bearer "+pageToken},redirect:"error",signal:AbortSignal.timeout(9000)});
+      if(!response.ok){await response.body?.cancel();return reply({error:"LEAD_FORM_PROVIDER_UNAVAILABLE",provider_status:response.status},502)}
+      const raw=await response.json();
+      if(String(raw.id)!==form||String(raw.page_id)!==page||!Array.isArray(raw.questions)||raw.questions.length>64)return reply({error:"LEAD_FORM_IDENTITY_OR_SCHEMA_UNVERIFIED"},502);
+      const bounded=v=>typeof v==="string"?v.slice(0,1024):"";
+      const questions=raw.questions.map(q=>({key:bounded(q?.key),type:bounded(q?.type),label:bounded(q?.label)}));
+      const legal=raw.legal_content&&typeof raw.legal_content==="object"?raw.legal_content:null;
+      return reply({form_id:form,page_id:page,name:bounded(raw.name),status:bounded(raw.status),questions,privacy_policy_present:typeof raw.privacy_policy_url==="string"&&/^https:\/\//i.test(raw.privacy_policy_url),legal_content_returned:!!legal,legal_content_keys:legal?Object.keys(legal).slice(0,30):[],consent_status:"OWNER_REVIEW_REQUIRED",checked_at:new Date().toISOString()});
+    }catch{return reply({error:"LEAD_FORM_PROVIDER_UNAVAILABLE"},502)}
   }
   const period = url.searchParams.get("period") ?? "last_7d";
   const after = url.searchParams.get("after");
