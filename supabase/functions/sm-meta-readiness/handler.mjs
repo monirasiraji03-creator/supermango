@@ -86,6 +86,25 @@ export async function handle(request, env, fetcher = fetch) {
       return reply({form_id:form,page_id:page,name:bounded(raw.name),status:bounded(raw.status),questions,privacy_policy_present:typeof raw.privacy_policy_url==="string"&&/^https:\/\//i.test(raw.privacy_policy_url),legal_content_returned:!!legal,legal_content_keys:legal?Object.keys(legal).slice(0,30):[],consent_status:"OWNER_REVIEW_REQUIRED",checked_at:new Date().toISOString()});
     }catch(e){return reply({error:(e?.name==="TimeoutError"||e?.name==="AbortError"?"LEAD_FORM_PROVIDER_TIMEOUT":"LEAD_FORM_NETWORK_OR_RESPONSE_ERROR")+" ("+graph+")"},502)}
   }
+  if(op==="messenger_profile"){
+    const thread=url.searchParams.get("thread"),page=env("SM_LIVE_MESSENGER_ACCOUNT_REF"),graph=env("SM_LIVE_LEADGEN_GRAPH_VERSION"),pageToken=env("SM_LIVE_LEADGEN_PAGE_ACCESS_TOKEN");
+    if(typeof thread!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(thread))return reply({error:"INVALID_THREAD"},400);
+    if(!pageToken||!/^\d{1,30}$/.test(page??"")||!/^v\d+\.0$/.test(graph??""))return reply({error:"MESSENGER_PROFILE_CONFIGURATION_REQUIRED"},503);
+    try{
+      const refResponse=await fetcher(base+"/rest/v1/rpc/sm_inbox_context_v1",{method:"POST",headers:{apikey:key,Authorization:authorization,"Content-Type":"application/json"},body:JSON.stringify({p_op:"provider_ref",p_thread:thread}),signal:AbortSignal.timeout(5000)});
+      if(!refResponse.ok){await refResponse.body?.cancel();return reply({error:"THREAD_PROFILE_ACCESS_DENIED"},403)}
+      const ref=await refResponse.json();
+      if(ref.thread_id!==thread||ref.account_ref!==page||!/^\d{1,30}$/.test(ref.sender_ref??""))return reply({error:"THREAD_IDENTITY_MISMATCH"},502);
+      const ep=new URL("https://graph.facebook.com/"+graph+"/"+ref.sender_ref);
+      ep.searchParams.set("fields","id,first_name,last_name");
+      const p=await fetcher(ep,{method:"GET",headers:{Authorization:"Bearer "+pageToken},redirect:"error",signal:AbortSignal.timeout(8000)});
+      if(!p.ok){let e={};try{e=(await p.json())?.error||{}}catch{}const n=Number.isSafeInteger(e.code)?e.code:null;return reply({error:"MESSENGER_PROFILE_UNAVAILABLE (HTTP "+p.status+(n!==null?", Meta "+n:"")+")"},502)}
+      const data=await p.json();
+      const name=[data.first_name,data.last_name].filter(x=>typeof x==="string").join(" ").trim();
+      if(data.id!==ref.sender_ref||!name||Array.from(name).length>150||/[\u0000-\u001f\u007f]/.test(name))return reply({error:"PROVIDER_NAME_NOT_VERIFIED"},502);
+      return reply({thread_id:thread,display_name:name,name_source:"meta_reported",checked_at:new Date().toISOString(),consent_status:"UNVERIFIED",saved:false});
+    }catch{return reply({error:"MESSENGER_PROFILE_UNAVAILABLE"},502)}
+  }
   if(op==="ad_intelligence"){
     if(!adsConfigured)return reply({error:"ADS_CONFIGURATION_REQUIRED"},503);
     const from=url.searchParams.get("from"),to=url.searchParams.get("to"),date=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
