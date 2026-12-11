@@ -86,6 +86,47 @@ export async function handle(request, env, fetcher = fetch) {
       return reply({form_id:form,page_id:page,name:bounded(raw.name),status:bounded(raw.status),questions,privacy_policy_present:typeof raw.privacy_policy_url==="string"&&/^https:\/\//i.test(raw.privacy_policy_url),legal_content_returned:!!legal,legal_content_keys:legal?Object.keys(legal).slice(0,30):[],consent_status:"OWNER_REVIEW_REQUIRED",checked_at:new Date().toISOString()});
     }catch(e){return reply({error:(e?.name==="TimeoutError"||e?.name==="AbortError"?"LEAD_FORM_PROVIDER_TIMEOUT":"LEAD_FORM_NETWORK_OR_RESPONSE_ERROR")+" ("+graph+")"},502)}
   }
+  if(op==="ad_intelligence"){
+    if(!adsConfigured)return reply({error:"ADS_CONFIGURATION_REQUIRED"},503);
+    const from=url.searchParams.get("from"),to=url.searchParams.get("to"),date=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+    const today=new Date(Date.now()+21600000).toISOString().slice(0,10);
+    if(!date(from)||!date(to)||from>to||to>today||(Date.parse(to)-Date.parse(from))/86400000>30)return reply({error:"INVALID_DATE_RANGE"},400);
+    const out=[],seen=new Set(),cursors=new Set(),id=s=>typeof s==="string"&&/^\d{1,30}$/.test(s),bounded=s=>typeof s==="string"?s.slice(0,256):"";
+    const count=x=>typeof x==="string"&&/^\d+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):null;
+    const money=x=>typeof x==="string"&&/^\d{1,12}(?:\.\d{1,2})?$/.test(x)?Math.round(Number(x)*100):null;
+    let after=null,complete=false,currency=null;
+    try{
+      for(let page=0;page<5;page++){
+        const ep=new URL("https://graph.facebook.com/"+version+"/"+account+"/insights");
+        for(const [k,v] of Object.entries({level:"ad",fields:"account_currency,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,date_start,date_stop,spend,impressions,reach,inline_link_clicks,actions",time_range:JSON.stringify({since:from,until:to}),limit:"100"}))ep.searchParams.set(k,v);
+        if(after)ep.searchParams.set("after",after);
+        const resp=await fetcher(ep,{method:"GET",headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(9000)});
+        if(!resp.ok){let e={};try{e=(await resp.json())?.error||{}}catch{}const n=Number.isSafeInteger(e.code)?e.code:null;return reply({error:"META_AD_REPORT_REJECTED (HTTP "+resp.status+(n!==null?", Meta "+n:"")+")"},502)}
+        const d=await resp.json();
+        if(!Array.isArray(d.data)||d.data.length>100)return reply({error:"INVALID_AD_REPORT"},502);
+        for(const x of d.data){
+          const cost=money(x.spend),impressions=count(x.impressions),clicks=count(x.inline_link_clicks??"0"),reach=x.reach==null?null:count(x.reach);
+          const leads=(Array.isArray(x.actions)?x.actions:[]).filter(a=>a?.action_type==="lead");
+          const reported=leads.length===0?0:leads.length===1?count(leads[0].value):null;
+          if(!id(x.ad_id)||!id(x.adset_id)||!id(x.campaign_id)||seen.has(x.ad_id)||x.date_start!==from||x.date_stop!==to||!/^[A-Z]{3}$/.test(x.account_currency??"")||cost===null||impressions===null||clicks===null||reported===null||(currency&&currency!==x.account_currency))return reply({error:"INVALID_OR_INCONSISTENT_AD_REPORT"},502);
+          currency=x.account_currency;seen.add(x.ad_id);out.push({ad_id:x.ad_id,ad_name:bounded(x.ad_name),adset_id:x.adset_id,adset_name:bounded(x.adset_name),campaign_id:x.campaign_id,campaign_name:bounded(x.campaign_name),spend_minor:cost,impressions,link_clicks:clicks,reach,meta_leads:reported});
+        }
+        if(!d.paging?.next){complete=true;break}
+        after=d.paging?.cursors?.after;
+        if(typeof after!=="string"||!/^[A-Za-z0-9_=-]{1,512}$/.test(after)||cursors.has(after))return reply({error:"INVALID_PROVIDER_PAGINATION"},502);
+        cursors.add(after);
+      }
+      if(!complete)return reply({error:"AD_REPORT_PAGE_LIMIT_REDUCE_DATE_RANGE"},502);
+      const db=await fetcher(base+"/rest/v1/rpc/sm_meta_quality_period_v1",{method:"POST",headers:{apikey:key,Authorization:authorization,"Content-Type":"application/json"},body:JSON.stringify({p_from:from,p_to:to}),signal:AbortSignal.timeout(5000)});
+      if(!db.ok){await db.body?.cancel();return reply({error:"CRM_QUALITY_REPORT_UNAVAILABLE"},502)}
+      const quality=await db.json();
+      if(!Array.isArray(quality)||quality.length>10000)return reply({error:"INVALID_CRM_QUALITY_REPORT"},502);
+      const map=new Map();
+      for(const q of quality){if(!id(q.ad_id)||map.has(q.ad_id)||!["paid","fake","qualified","suspicious"].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0)||q.fake+q.qualified+q.suspicious>q.paid)return reply({error:"INVALID_CRM_QUALITY_REPORT"},502);map.set(q.ad_id,q)}
+      const rows=out.map(x=>{const q=map.get(x.ad_id);map.delete(x.ad_id);return {...x,crm_paid:q?.paid??0,fake:q?.fake??0,qualified:q?.qualified??0,suspicious:q?.suspicious??0}});
+      return reply({from,to,currency,rows,unmatched_crm:[...map.values()],complete:true,partial_today:to===today,checked_at:new Date().toISOString(),account});
+    }catch{return reply({error:"META_OR_CRM_INTELLIGENCE_UNAVAILABLE"},502)}
+  }
   const period = url.searchParams.get("period") ?? "last_7d";
   const after = url.searchParams.get("after");
   if (op !== "insights" || !periods.has(period) || (after !== null && !/^[A-Za-z0-9_=-]{1,512}$/.test(after))) {
