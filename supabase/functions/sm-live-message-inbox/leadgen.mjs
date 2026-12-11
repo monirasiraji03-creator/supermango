@@ -1,3 +1,5 @@
+[Reading 102 lines from start (total: 102 lines, 0 remaining)]
+
 const graphOrigin = "https://graph.facebook.com";
 const graphId = value => typeof value === "string" && /^\d{1,30}$/.test(value);
 
@@ -25,14 +27,27 @@ function leadConfig(env) {
 }
 
 function fields(data) {
-  const values = new Map();
+  if (!Array.isArray(data) || data.length > 32) throw Error("LEADGEN_FIELD_LIMIT");
+  const canon = s => s.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\p{S}\s]+/gu,"");
+  const mapped = new Map(), raw_fields = [];
+  const contact = new Set(["fullname","firstname","lastname","phonenumber","phone","email"]);
   for (const field of data) {
-    if (typeof field?.name !== "string" || !Array.isArray(field.values)) continue;
-    const value = field.values[0];
-    if (typeof value === "string") values.set(field.name, value.trim().slice(0, 254));
+    if (typeof field?.name !== "string" || !field.name.trim() || field.name.length>254 || !Array.isArray(field.values) || field.values.length>4 || field.values.some(v=>typeof v!=="string"||v.length>512)) throw Error("LEADGEN_FIELD_INVALID");
+    const key=canon(field.name), vals=field.values.map(v=>v.trim()).filter(Boolean);
+    mapped.set(key,[...(mapped.get(key)||[]),...vals]);
+    if(!contact.has(key))raw_fields.push({name:field.name,values:field.values});
   }
-  const name = (values.get("full_name") || [values.get("first_name"), values.get("last_name")].filter(Boolean).join(" ")).slice(0, 150);
-  return { name, phone: (values.get("phone_number") || "").slice(0, 45), email: values.get("email") || "" };
+  const one=(...keys)=>{const values=[...new Set(keys.flatMap(k=>mapped.get(canon(k))||[]))];return values.length===1?values[0]:""};
+  const name=(one("full_name")||[one("first_name"),one("last_name")].filter(Boolean).join(" ")).slice(0,150);
+  const phone=one("phone_number","phone").slice(0,45),email=one("email").slice(0,254);
+  const answers={
+    advance_news:one("আপনি কি আগাম আমের খবর পেতে চাচ্ছেন ?"),
+    raw_sour_sweet:one("আপনি কি কাচ, টক+মিষ্টি আম পচ্ছন্দ করেন?"),
+    ripe_sweet:one("আপনি কি পাকা ও মিষ্টি আম পচ্ছন্দ করেন?")
+  };
+  const provider_profile={source:"meta_graph_field_data",field_mapping_status:"review_required",segment:"clarification_required",address_reported:one("street_address"),gender_reported:one("gender"),answers,raw_fields};
+  if(JSON.stringify(provider_profile).length>22000)throw Error("LEADGEN_FIELD_LIMIT");
+  return {name,phone,email,provider_profile};
 }
 
 export async function backfillLeadAds(ids, env, fetcher) {
@@ -87,3 +102,5 @@ export async function importLeadAds(changes, page, env, fetcher) {
   }
   return { accepted: result.accepted, duplicates: result.duplicates, skipped };
 }
+
+[executed on device: TL-MRCMinhaz-LP (433f35e7-920d-4b17-8ccc-bfb152c8c09a)]
