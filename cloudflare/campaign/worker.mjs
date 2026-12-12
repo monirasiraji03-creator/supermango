@@ -1,4 +1,4 @@
-import {surveyReady,surveyPage,surveyScript,surveySubmit,surveyHeaders} from "./survey.mjs";
+import {serverStage,sourceOf,surveyReady,surveyPage,surveyScript,surveySubmit,surveyHeaders} from "./survey.mjs";
 import {gaReady,gaMarkup,gaScript} from "./ga4.mjs";
 import {calendarMarkup,profileFields,parsePriority,priorityClient} from "./priority-v3.mjs";
 import {measurementReady,measure,consentMarkup,clientScript,measureHealth} from "./measurement.mjs";
@@ -65,7 +65,11 @@ export async function handle(req,env,fetcher=fetch,ctx){
   }
  }
  if(req.method==="GET"&&u.pathname.startsWith("/assets/"))return env.ASSETS.fetch(req);
- if(req.method==="GET"&&u.pathname==="/survey")return surveyPage(env,u);
+ if(req.method==="GET"&&u.pathname==="/survey"){
+ const page=surveyPage(env,u);
+ if(page.ok&&ctx?.waitUntil&&sourceOf(u)==="facebook_paid"&&req.headers.get("Sec-GPC")!=="1")ctx.waitUntil(serverStage(env,u,"page_request",fetcher));
+ return page;
+ }
  if(req.method==="GET"&&u.pathname==="/survey.js"&&surveyReady(env,u))return new Response(surveyScript,{headers:{...surveyHeaders,"Content-Type":"application/javascript; charset=utf-8"}});
  if(u.pathname==="/survey/entry"||u.pathname==="/survey/submit"||u.pathname==="/survey/start")return surveySubmit(req,env,fetcher,ctx);
  if(req.method==="GET"&&u.pathname==="/")return page(env,u);
@@ -100,3 +104,4 @@ export async function handle(req,env,fetcher=fetch,ctx){
  }catch{return fail(tr("সেবা সাময়িকভাবে বন্ধ।","Service temporarily unavailable."),503)}
 }
 export default {fetch(req,env,ctx){return handle(req,env,fetch,ctx)}};
+
