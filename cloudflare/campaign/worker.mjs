@@ -40,7 +40,7 @@ function page(env,u,{notice="",receipt="",status=200,language=null}={}){
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("");
 async function ipHash(secret,ip){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(ip)))}
 const normalize=s=>String(s||"").replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/[\s-]/g,"").replace(/^\+?880/,"0");
-export async function handle(req,env,fetcher=fetch){
+export async function handle(req,env,fetcher=fetch,ctx){
  const u=new URL(req.url);
  if(!allowedHosts(env).includes(u.hostname))return new Response("Not found",{status:404});
  const canonical=canonicalOrigin(env);
@@ -67,7 +67,7 @@ export async function handle(req,env,fetcher=fetch){
  if(req.method==="GET"&&u.pathname.startsWith("/assets/"))return env.ASSETS.fetch(req);
  if(req.method==="GET"&&u.pathname==="/survey")return surveyPage(env,u);
  if(req.method==="GET"&&u.pathname==="/survey.js"&&surveyReady(env,u))return new Response(surveyScript,{headers:{...surveyHeaders,"Content-Type":"application/javascript; charset=utf-8"}});
- if(u.pathname==="/survey/submit"||u.pathname==="/survey/start")return surveySubmit(req,env,fetcher);
+ if(u.pathname==="/survey/submit"||u.pathname==="/survey/start")return surveySubmit(req,env,fetcher,ctx);
  if(req.method==="GET"&&u.pathname==="/")return page(env,u);
  if(u.pathname==="/measure")return measure(req,env,fetcher);
  if(req.method==="GET"&&u.pathname==="/ga4.js"&&gaReady(env,new URL("/",u.origin)))return new Response(gaScript,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -99,4 +99,4 @@ export async function handle(req,env,fetcher=fetch){
   return page(env,u,{language:lang,notice:join?tr("আপনার অনুরোধ গ্রহণ করা হয়েছে। আগে নিবন্ধন করে থাকলে আগের রসিদ রাখুন।","Your request was received. If you already registered, keep your original receipt."):tr("সম্মতি প্রত্যাহারের অনুরোধ গ্রহণ করা হয়েছে।","Your withdrawal request was received."),receipt:join&&result.new_registration===true?receipt:""});
  }catch{return fail(tr("সেবা সাময়িকভাবে বন্ধ।","Service temporarily unavailable."),503)}
 }
-export default {fetch(req,env){return handle(req,env)}};
+export default {fetch(req,env,ctx){return handle(req,env,fetch,ctx)}};

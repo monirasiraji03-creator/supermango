@@ -25,3 +25,40 @@ test("rewritten ChatGPT QA source stays excluded",()=>{assert.equal(sourceOf(u("
 test("region labels are allowlisted, missing and organic are Unknown, QA remains separate",()=>{for(const c of ["dhaka_savar","chattogram_sylhet"]){assert.equal(regionOf(u("/survey?utm_source=facebook&utm_medium=paid_social&utm_campaign=AW02&utm_content="+c)),c);assert.equal(regionOf(u("/survey?utm_source=chatgpt.com&utm_medium=test&utm_campaign=AW02&utm_content="+c)),c);assert.equal(regionOf(u("/survey?utm_source=facebook&utm_content="+c)),"unknown")}assert.equal(regionOf(u("/survey?utm_source=facebook&utm_medium=paid_social&utm_campaign=AW02&utm_content=private")),"unknown")});
 test("start captures only affirmative minimal data and server-derived cohort",async()=>{const p={id:payload().id,version:"AW02-V1",consent:true,eligible:true};assert.equal(validStart(p),true);assert.equal(validStart({...p,answers:{}}),false);let calls=0;const path="/survey/start?utm_source=facebook&utm_medium=paid_social&utm_campaign=AW02&utm_content=dhaka_savar";const r=await surveySubmit(request(p,path),env,async(url,opt)=>{calls++;const b=JSON.parse(opt.body);assert.equal(b.op,"start");assert.equal(b.p.utm_content,"dhaka_savar");assert.equal(b.p.answers,undefined);assert.equal(b.p.token,undefined);assert.equal(b.p.source,"facebook_paid");assert.match(b.p.ip_hash,/^[0-9a-f]{64}$/);return Response.json({ok:true})});assert.equal(r.status,200);assert.equal(calls,1);assert.equal((await surveySubmit(request({...p,consent:false},path),env,async()=>{throw Error("network")})).status,400)});
 test("submit passes same cohort and real CAPTCHA remains required",async()=>{let calls=0;const r=await surveySubmit(request(payload(),"/survey/submit?utm_source=facebook&utm_medium=paid_social&utm_campaign=AW02&utm_content=chattogram_sylhet"),env,async(url,opt)=>{if(++calls===1)return Response.json({success:true,hostname:"supermangobd.com",action:"sm_research"});const b=JSON.parse(opt.body);assert.equal(b.op,"submit");assert.equal(b.p.utm_content,"chattogram_sylhet");return Response.json({ok:true})});assert.equal(r.status,200);assert.equal(calls,2)});
+
+const config={...env,SM_SURVEY_META_OPEN:"true",SM_META_PIXEL_ID:"123456789",SM_SURVEY_CAPI_TOKEN:"fake",SM_GRAPH_VERSION:"v24.0"};
+const paidPath="/survey/submit?utm_source=facebook&utm_medium=paid_social&utm_campaign=AW02&utm_content=dhaka_savar";
+const opt={"X-SM-Meta":"yes","X-SM-GA":"yes","User-Agent":"test"};
+for(const [label,path,headers,result,meta,ga] of [
+ ["consent",paidPath,opt,{ok:true,duplicate:false},true,true],
+ ["refusal",paidPath,{}, {ok:true,duplicate:false},false,false],
+ ["GA only",paidPath,{"X-SM-GA":"yes"},{ok:true,duplicate:false},false,true],
+ ["Meta only",paidPath,{"X-SM-Meta":"yes"},{ok:true,duplicate:false},true,false],
+ ["GPC",paidPath,{...opt,"Sec-GPC":"1"},{ok:true,duplicate:false},false,false],
+ ["QA","/survey/submit?utm_source=owner_qa&utm_medium=test&utm_campaign=AW02",opt,{ok:true,duplicate:false},false,false],
+ ["duplicate",paidPath,opt,{ok:true,duplicate:true},false,false],
+ ["storage failure",paidPath,opt,{ok:false},false,false]
+])test("conversion "+label,async()=>{
+ const jobs=[],sent=[];
+ const response=await handle(request(payload(),path,headers),config,async(url,init)=>{
+ if(String(url).includes("turnstile"))return Response.json({success:true,action:"sm_research",hostname:u().hostname});
+ if(String(url).includes("graph.facebook.com")){sent.push(JSON.parse(init.body).data[0]);return Response.json({events_received:1})}
+ return Response.json(result)
+ },{waitUntil:p=>jobs.push(p)});
+ await Promise.all(jobs);const body=await response.json();
+ assert.equal(!!body.measure?.ga,ga);assert.equal(!!body.measure?.pixel,meta);assert.equal(sent.length,Number(meta));
+ assert.equal(body.ok,result.ok);
+ if(meta){assert.equal(sent[0].event_id,body.measure.event);assert.deepEqual(sent[0].custom_data,{utm_content:"dhaka_savar"});assert.doesNotMatch(JSON.stringify(sent),/answers|note|district|abcdabcd|fake/)}
+});
+
+test("paid survey client: 10 steps, consistent links and consented events once",async()=>{
+ const steps=Array.from({length:10},(_,i)=>({dataset:i>0&&i<8?{key:"q"+i}:{},querySelector:()=>({setAttribute(){},focus(){}}),querySelectorAll:()=>[{value:"x"}]}));
+ const ids={survey:{dataset:{source:"facebook_paid",region:"dhaka_savar",version:"AW02-V1"}},surveyForm:{querySelectorAll:()=>steps,querySelector:()=>({value:"yes"}),addEventListener(){},elements:{note:{value:""},district:{value:""}}},metaOk:{checked:true},gaOk:{checked:true},flow:{remove(){}}};
+ const posts=[],tags=[],stored={};
+ const ctx={document:{getElementById:k=>ids[k]??={},createElement:()=>({}),head:{append:s=>tags.push(s.src)}},crypto,AbortSignal,navigator:{},history:{replaceState(){}},sessionStorage:{getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v},turnstile:{render:()=>1,getResponse:()=>"test"},scrollTo(){},fetch:async path=>{posts.push(path);return Response.json({ok:true,measure:{event:"matched",ga:"G-TEST123456",pixel:"123456789"}})}};
+ ctx.window=ctx;vm.runInNewContext(surveyScript,ctx);
+ for(let i=0;i<10;i++){assert.equal(tags.length,0);await ids.next.onclick()}
+ assert.equal(posts.length,2);assert(posts.every(v=>v.endsWith("utm_content=dhaka_savar")));
+ assert.equal(ctx.fbq.queue[2][3].eventID,"matched");assert.equal(ctx.dataLayer.at(-1)[1],"survey_complete");
+ vm.runInNewContext(surveyScript,ctx);assert.equal(tags.length,2)
+});
