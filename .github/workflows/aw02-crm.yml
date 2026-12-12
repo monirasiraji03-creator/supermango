@@ -1,0 +1,32 @@
+name: AW02 crm verified deployment
+on:
+  push:
+    branches: ['aw02/release-crm-dec13-1']
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test and build
+        env:
+          SM_WEBSITE_STAGING_ORIGIN: https://supermangobd.com
+          SM_CONTROL_STAGING_ORIGIN: https://super-mango-dev.vercel.app
+        run: |
+          node --import ./commerce-foundation/test-no-network.mjs --test commerce-foundation/*.test.mjs
+          node cloudflare/crm/build.mjs
+      - name: Verify active deployment and release
+        working-directory: cloudflare/crm
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_WEBSITE_STAGING_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CRM_STAGING_API_TOKEN }}
+        run: |
+          set -eu
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/super-mango-crm-staging/deployments" | jq -e '.result.deployments[0].versions | length==1 and .[0].percentage==100 and (.[0].version_id|startswith("4a5f1f3b"))'
+          npx --yes wrangler@4 deploy --config wrangler.jsonc --keep-vars --message "AW02 3c5efc376cd555c81ce7741b59bc1876e20aa627"
