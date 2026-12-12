@@ -58,7 +58,7 @@ test("paid survey client: 10 steps, consistent links and consented events once",
  const ctx={document:{getElementById:k=>ids[k]??={},createElement:()=>({}),head:{append:s=>tags.push(s.src)}},crypto,AbortSignal,navigator:{},history:{replaceState(){}},sessionStorage:{getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v},turnstile:{render:()=>1,getResponse:()=>"test"},scrollTo(){},fetch:async (path,opt)=>{if(path.startsWith("/survey/entry"))stages.push(JSON.parse(opt.body).stage);else posts.push(path);return Response.json({ok:true,measure:{event:"matched",ga:"G-TEST123456",pixel:"123456789"}})}};
  ctx.window=ctx;vm.runInNewContext(surveyScript,ctx);
  for(let i=0;i<10;i++){assert.equal(tags.length,0);await ids.next.onclick()}
- assert.deepEqual(stages,["view","first_input","eligible"]);assert.equal(posts.length,2);assert(posts.every(v=>v.endsWith("utm_content=dhaka_savar")));
+ assert.deepEqual(stages,["view","session_view","first_input","eligible",...Array.from({length:9},(_,i)=>"q"+(i+2)),"attempt","thanks","pixel_queued"]);assert.equal(posts.length,2);assert(posts.every(v=>v.endsWith("utm_content=dhaka_savar")));
  assert.equal(ctx.fbq.queue[2][3].eventID,"matched");assert.equal(ctx.dataLayer.at(-1)[1],"survey_complete");
  vm.runInNewContext(surveyScript,ctx);assert.equal(tags.length,2)
 });
@@ -75,4 +75,15 @@ test("decline never submits a response and optional consent stays off the first 
  const seen=[],ids={survey:{dataset:{source:"facebook_paid",region:"dhaka_savar"}},surveyForm:{querySelectorAll:()=>[{}],querySelector:()=>({value:"no"}),addEventListener(){}}};
  const c={document:{getElementById:k=>ids[k]??={}},crypto,navigator:{},fetch:async(path,opt)=>seen.push(JSON.parse(opt.body).stage)};c.window=c;
  vm.runInNewContext(surveyScript,c);await ids.next.onclick();assert.deepEqual(seen,["view","first_input","exit"]);assert.match(ids.thanksText.textContent,/জমা হয়নি/);
+});
+
+test("page request count excludes QA and GPC and ignores storage failures",async()=>{
+ for(const [path,h,n] of [[paidPath,{},1],[paidPath,{"Sec-GPC":"1"},0],["/survey?utm_source=owner_qa&utm_medium=test&utm_campaign=AW02",{},0]]){
+ const jobs=[],events=[];
+ const r=await handle(new Request(u(path.replace("/submit","")),{headers:h}),env,async(url,o)=>{events.push(JSON.parse(o.body).stage_name);throw Error()},{waitUntil:p=>jobs.push(p)});
+ await Promise.all(jobs);assert.equal(r.status,200);assert.deepEqual(events,n?["page_request"]:[])
+ }
+});
+test("client cannot claim server acceptance",async()=>{
+ for(const stage of ["page_request","capi_ok","capi_failed"])assert.equal((await handle(request({stage},paidPath.replace("submit","entry")),env,()=>{throw Error()})).status,400)
 });
