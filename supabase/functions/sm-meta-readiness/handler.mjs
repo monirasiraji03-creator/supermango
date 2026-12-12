@@ -95,13 +95,33 @@ export async function handle(request, env, fetcher = fetch) {
       if(!refResponse.ok){await refResponse.body?.cancel();return reply({error:"THREAD_PROFILE_ACCESS_DENIED"},403)}
       const ref=await refResponse.json();
       if(ref.thread_id!==thread||ref.account_ref!==page||!/^\d{1,30}$/.test(ref.sender_ref??""))return reply({error:"THREAD_IDENTITY_MISMATCH"},502);
-      const ep=new URL("https://graph.facebook.com/"+graph+"/"+ref.sender_ref);
-      ep.searchParams.set("fields","id,first_name,last_name");
-      const p=await fetcher(ep,{method:"GET",headers:{Authorization:"Bearer "+pageToken},redirect:"error",signal:AbortSignal.timeout(8000)});
-      if(!p.ok){let e={};try{e=(await p.json())?.error||{}}catch{}const n=Number.isSafeInteger(e.code)?e.code:null;return reply({error:"MESSENGER_PROFILE_UNAVAILABLE (HTTP "+p.status+(n!==null?", Meta "+n:"")+")"},502)}
-      const data=await p.json();
-      const name=[data.first_name,data.last_name].filter(x=>typeof x==="string").join(" ").trim();
-      if(data.id!==ref.sender_ref||!name||Array.from(name).length>150||/[\u0000-\u001f\u007f]/.test(name))return reply({error:"PROVIDER_NAME_NOT_VERIFIED"},502);
+      // Read the Page's own authorized conversations; only return the exact selected participant.
+      // No contact email, unrelated name, or consent inference is returned or persisted.
+      let after=null,name=null;const cursors=new Set();
+      for(let i=0;i<3;i++){
+        const ep=new URL("https://graph.facebook.com/"+graph+"/"+page+"/conversations");
+        for(const [k,v] of Object.entries({platform:"messenger",fields:"id,participants{id,name},updated_time",limit:"25"}))ep.searchParams.set(k,v);
+        if(after)ep.searchParams.set("after",after);
+        const p=await fetcher(ep,{method:"GET",headers:{Authorization:"Bearer "+pageToken},redirect:"error",signal:AbortSignal.timeout(5000)});
+        if(!p.ok){let e={};try{e=(await p.json())?.error||{}}catch{}const n=Number.isSafeInteger(e.code)?e.code:null;return reply({error:"MESSENGER_CONVERSATION_UNAVAILABLE (HTTP "+p.status+(n!==null?", Meta "+n:"")+")"},502)}
+        const data=await p.json();
+        if(!Array.isArray(data.data)||data.data.length>25)return reply({error:"INVALID_CONVERSATION_RESPONSE"},502);
+        for(const row of data.data){
+          const ps=row?.participants?.data;
+          if(!Array.isArray(ps)||ps.length!==2||row.participants.paging?.next)continue;
+          if(ps.filter(x=>x?.id===page).length!==1||ps.filter(x=>x?.id===ref.sender_ref).length!==1||ref.sender_ref===page)continue;
+          const n=ps.find(x=>x.id===ref.sender_ref).name;
+          if(typeof n!=="string"||!n.trim()||Array.from(n.trim()).length>150||/[\u0000-\u001f\u007f]/.test(n))continue;
+          if(name!==null&&name!==n.trim())return reply({error:"CONFLICTING_PARTICIPANT_NAMES"},502);
+          name=n.trim();
+        }
+        if(name!==null)break;
+        if(!data.paging?.next)return reply({error:"PARTICIPANT_NOT_FOUND"},404);
+        after=data.paging?.cursors?.after;
+        if(typeof after!=="string"||!/^[A-Za-z0-9_=-]{1,512}$/.test(after)||cursors.has(after))return reply({error:"INVALID_CONVERSATION_PAGINATION"},502);
+        cursors.add(after);
+      }
+      if(name===null)return reply({error:"PARTICIPANT_SCAN_LIMIT"},404);
       return reply({thread_id:thread,display_name:name,name_source:"meta_reported",checked_at:new Date().toISOString(),consent_status:"UNVERIFIED",saved:false});
     }catch{return reply({error:"MESSENGER_PROFILE_UNAVAILABLE"},502)}
   }
