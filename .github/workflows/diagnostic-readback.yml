@@ -1,0 +1,26 @@
+name: AW02 diagnostic final readback
+on:
+  push:
+    branches: [aw02/isolated-browser-check-readback]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 1f9a5a4141484abd221bb4d6f3344696e53f33a5
+          persist-credentials: false
+      - name: Read diagnostic status without executing scripts
+        run: |
+          p=$(grep -oE '/aw02-check-[a-f0-9]{40}' cloudflare/campaign/worker.mjs | head -1)
+          test -n "$p"
+          for n in {1..10}; do
+            code=$(curl -sS -w '%{http_code}' -o /tmp/out "https://supermangobd.com$p")
+            echo "Probe HTTP $code bytes $(wc -c </tmp/out)"
+            if [ "$code" = 404 ] || { [ "$code" = 403 ] && grep -qx 'Unavailable' /tmp/out; }; then echo 'Diagnostic closed';exit 0;fi
+            sleep 25
+          done
+          exit 1
