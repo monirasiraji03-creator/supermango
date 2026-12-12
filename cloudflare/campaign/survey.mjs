@@ -58,7 +58,7 @@ function afterSave(m){
  const q=window.fbq=function(){q.callMethod?q.callMethod.apply(q,arguments):q.queue.push(arguments)};
  window._fbq=q;q.queue=[];q.push=q;q.loaded=true;q.version="2.0";
  q("set","autoConfig",false,meta);q("init",meta);q("trackCustom","SurveyComplete",{utm_content:region},{eventID:m.event});
- load("https://connect.facebook.net/en_US/fbevents.js")}
+ load("https://connect.facebook.net/en_US/fbevents.js");countEntry("pixel_queued")}
  if(ga){
  window.dataLayer=window.dataLayer||[];function tag(){window.dataLayer.push(arguments)}
  tag("consent","default",{analytics_storage:"granted",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});
@@ -68,28 +68,34 @@ function afterSave(m){
 }
 function finish(saved){$("flow").hidden=true;$("thanks").hidden=false;$("thanksText").textContent=saved?"আপনার মতামত সংরক্ষিত হয়েছে।":"এই জরিপটি গত দুই মৌসুমে আম কিনেছেন এমন প্রাপ্তবয়স্কদের জন্য। কোনো উত্তর জমা হয়নি।";$("club").hidden=!saved||root.dataset.source==="owner_qa";}
 window.addEventListener?.("load",()=>{if(step===9&&widget===null&&window.turnstile)render()});
-function render(){steps.forEach((s,i)=>s.hidden=i!==step);$("progress").value=step+1;$("progressText").textContent="প্রশ্ন "+(step+1).toLocaleString("bn-BD")+" / ১০";back.hidden=step===0;next.textContent=step===9?"সম্মতি দিয়ে জমা দিন":step===0?"শুরু করুন":"পরবর্তী";show("");if(step===9&&widget===null){if(window.turnstile){widget=turnstile.render("#captcha",{sitekey:root.dataset.sitekey,action:"sm_research",theme:"light","error-callback":()=>show("নিরাপত্তা যাচাই হয়নি। পুনরায় চেষ্টা করুন।")});}else show("নিরাপত্তা যাচাই লোড হচ্ছে। প্রয়োজনে পেজ পুনরায় খুলুন।");}if(step>0){const legend=steps[step].querySelector("legend");legend.setAttribute("tabindex","-1");legend.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}}
+function render(){if(step>0)countEntry("q"+(step+1));steps.forEach((s,i)=>s.hidden=i!==step);$("progress").value=step+1;$("progressText").textContent="প্রশ্ন "+(step+1).toLocaleString("bn-BD")+" / ১০";back.hidden=step===0;next.textContent=step===9?"সম্মতি দিয়ে জমা দিন":step===0?"শুরু করুন":"পরবর্তী";show("");if(step===9&&widget===null){if(window.turnstile){widget=turnstile.render("#captcha",{sitekey:root.dataset.sitekey,action:"sm_research",theme:"light","error-callback":()=>show("নিরাপত্তা যাচাই হয়নি। পুনরায় চেষ্টা করুন।")});}else show("নিরাপত্তা যাচাই লোড হচ্ছে। প্রয়োজনে পেজ পুনরায় খুলুন।");}if(step>0){const legend=steps[step].querySelector("legend");legend.setAttribute("tabindex","-1");legend.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}}
 function values(s){return [...s.querySelectorAll('input[name="'+s.dataset.key+'"]:checked')].map(e=>e.value);}
 form.addEventListener("change",e=>{const s=e.target.closest(".step");if(!s?.dataset.key||e.target.type!=="checkbox")return;const selected=[...s.querySelectorAll("input:checked")];if(e.target.value==="none"&&e.target.checked)selected.forEach(x=>{if(x!==e.target)x.checked=false});else if(e.target.checked){selected.filter(x=>x.value==="none").forEach(x=>x.checked=false);if(values(s).length>Number(s.dataset.max)){e.target.checked=false;show("সর্বোচ্চ "+Number(s.dataset.max).toLocaleString("bn-BD")+"টি উত্তর দিতে পারবেন।");return}}show("");});
 back.onclick=()=>{if(!busy&&step>0){step--;render()}};
 form.addEventListener("submit",e=>e.preventDefault());
-next.onclick=async()=>{if(busy)return;const s=steps[step];if(step===0){const eligible=form.querySelector('input[name="eligible"]:checked')?.value;if(!eligible){show("একটি উত্তর নির্বাচন করুন।");return}countEntry("first_input");if(eligible==="no"){countEntry("exit");finish(false);return}countEntry("eligible");try{sessionStorage.setItem(key,id)}catch{}busy=true;next.disabled=true;try{await recordStart();if(!startRecorded)countEntry("start_failed")}finally{busy=false;next.disabled=false}}
- else if(step<=7&&!values(s).length){show("অন্তত একটি উত্তর নির্বাচন করুন।");return}
+next.onclick=async()=>{if(busy)return;const s=steps[step];if(step===0){const eligible=form.querySelector('input[name="eligible"]:checked')?.value;if(!eligible){countEntry("invalid");show("একটি উত্তর নির্বাচন করুন।");return}countEntry("first_input");if(eligible==="no"){countEntry("exit");finish(false);return}countEntry("eligible");try{sessionStorage.setItem(key,id)}catch{}busy=true;next.disabled=true;try{await recordStart();if(!startRecorded)countEntry("start_failed")}finally{busy=false;next.disabled=false}}
+ else if(step<=7&&!values(s).length){countEntry("invalid");show("অন্তত একটি উত্তর নির্বাচন করুন।");return}
  if(step<9){step++;render();return}
- if(widget===null&&window.turnstile)render();
- const token=widget!==null&&window.turnstile?turnstile.getResponse(widget):"";if(!token){show("নিরাপত্তা যাচাই সম্পন্ন করুন।");return}
- const note=form.elements.note.value.trim();if(/[0-9০-৯]{6,}|@/.test(note)){show("ব্যক্তিগত যোগাযোগের তথ্য বাদ দিন।");return}
+ countEntry("attempt");if(widget===null&&window.turnstile)render();
+ const token=widget!==null&&window.turnstile?turnstile.getResponse(widget):"";if(!token){countEntry("security_failed");show("নিরাপত্তা যাচাই সম্পন্ন করুন।");return}
+ const note=form.elements.note.value.trim();if(/[0-9০-৯]{6,}|@/.test(note)){countEntry("invalid");show("ব্যক্তিগত যোগাযোগের তথ্য বাদ দিন।");return}
  const answers={};for(const field of steps.filter(x=>x.dataset.key))answers[field.dataset.key]=values(field);
  const payload={id,version:root.dataset.version,consent:true,eligible:true,answers,district:form.elements.district.value,note,token};
  busy=true;next.disabled=true;back.disabled=true;show("জমা হচ্ছে…");
  try{
  if(!startRecorded)await recordStart();
- const r=await fetch("/survey/submit"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json","X-SM-Meta":$("metaOk")?.checked?"yes":"no","X-SM-GA":$("gaOk")?.checked?"yes":"no"},credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(payload)});const j=await r.json();if(!r.ok||j.ok!==true)throw Error(r.status===429?"অনেকবার চেষ্টা করা হয়েছে। পরে চেষ্টা করুন।":r.status===409?"এই সেশনে একটি উত্তর আগেই জমা হয়েছে।":"জমা দেওয়া যায়নি। আবার চেষ্টা করুন।");try{sessionStorage.setItem(key+"-done","yes")}catch{}finish(true);try{if(j.measure)afterSave(j.measure)}catch{}
+ const r=await fetch("/survey/submit"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json","X-SM-Meta":$("metaOk")?.checked?"yes":"no","X-SM-GA":$("gaOk")?.checked?"yes":"no"},credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(payload)});const j=await r.json();if(r.status===403)countEntry("security_failed");if(!r.ok||j.ok!==true)throw Error(r.status===429?"অনেকবার চেষ্টা করা হয়েছে। পরে চেষ্টা করুন।":r.status===409?"এই সেশনে একটি উত্তর আগেই জমা হয়েছে।":"জমা দেওয়া যায়নি। আবার চেষ্টা করুন।");try{sessionStorage.setItem(key+"-done","yes")}catch{}finish(true);countEntry("thanks");try{if(j.measure)afterSave(j.measure)}catch{}
  }catch(e){countEntry("submit_failed");show(e.message||"সংযোগ সমস্যা। আবার চেষ্টা করুন।");if(widget!==null&&window.turnstile)turnstile.reset(widget)}finally{busy=false;next.disabled=false;back.disabled=false}};
 try{if(sessionStorage.getItem(key+"-done")==="yes"){finish(true);return}}catch{}
 render();countEntry("view");
+if(root.dataset.source==="facebook_paid"&&navigator.globalPrivacyControl!==true)try{
+ if(!sessionStorage.getItem(key+"-view")){sessionStorage.setItem(key+"-view","1");countEntry("session_view")}
+}catch{}
 })();`;
 export const validStart=p=>!!p&&!Array.isArray(p)&&typeof p==="object"&&Object.keys(p).sort().join(",")==="consent,eligible,id,version"&&p.version===version&&p.consent===true&&p.eligible===true&&typeof p.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.id);
+export async function serverStage(env,u,stage_name,fetcher){
+ try{await fetcher(endpoint.replace("sm_research_event_v2","sm_aw02_entry_v1"),{method:"POST",redirect:"error",headers:{apikey:publishable,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,cohort:regionOf(u),stage_name}),signal:AbortSignal.timeout(4000)})}catch{}
+}
 export async function surveySubmit(req,env,fetcher=fetch,ctx){
  const u=new URL(req.url),start=u.pathname==="/survey/start";
  if(!surveyReady(env,u))return json({ok:false},503);
@@ -97,7 +103,7 @@ export async function surveySubmit(req,env,fetcher=fetch,ctx){
  const ip=req.headers.get("cf-connecting-ip");if(!ip||ip.length>64)return json({ok:false},403);
  let p;try{const reader=req.body?.getReader();if(!reader)return json({ok:false},400);let n=0,s="";const dec=new TextDecoder();try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>8192){await reader.cancel();return json({ok:false},413)}s+=dec.decode(value,{stream:true})}s+=dec.decode();p=JSON.parse(s)}finally{reader.releaseLock()}}catch{return json({ok:false},400)}
  if(u.pathname==="/survey/entry"){
-  if(sourceOf(u)!=="facebook_paid"||req.headers.get("Sec-GPC")==="1"||!p||Object.keys(p).length!==1||!["view","first_input","eligible","exit","start_failed","submit_failed"].includes(p.stage))return json({ok:false},400);
+  if(sourceOf(u)!=="facebook_paid"||req.headers.get("Sec-GPC")==="1"||!p||Object.keys(p).length!==1||!["view","first_input","eligible","exit","start_failed","submit_failed","attempt","invalid","security_failed","thanks","pixel_queued","session_view","q2","q3","q4","q5","q6","q7","q8","q9","q10"].includes(p.stage))return json({ok:false},400);
   try{
    const res=await fetcher(endpoint.replace("sm_research_event_v2","sm_aw02_entry_v1"),{method:"POST",headers:{apikey:publishable,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,cohort:regionOf(u),stage_name:p.stage}),signal:AbortSignal.timeout(3500)});
    if(res.ok&&await res.json()===true)return json({ok:true});
@@ -126,9 +132,10 @@ export async function surveySubmit(req,env,fetcher=fetch,ctx){
  ctx.waitUntil(Promise.resolve().then(async()=>{
  const sent=await fetcher("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+px+"/events",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN},body:JSON.stringify({data}),signal:AbortSignal.timeout(5000)});
  if(!sent.ok||(await sent.json()).events_received!==1)throw Error()
- }).catch(()=>console.warn("AW02 CAPI delivery unconfirmed")))}
+ }).then(()=>serverStage(env,u,"capi_ok",fetcher),()=>serverStage(env,u,"capi_failed",fetcher)))}
  return json({ok:true,measure:{event,pixel:px,ga}})}
  }
  return j.ok===true?json({ok:true}):json({ok:false},j.limit===true?429:j.conflict===true?409:503);
  }catch{return json({ok:false},503)}
 }
+
