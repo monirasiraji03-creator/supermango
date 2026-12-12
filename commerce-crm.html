@@ -550,16 +550,17 @@ function renderResearchReport(d){
  $("researchStatus").textContent="Updated "+new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka"})+" Dhaka · AW02-V1 · all retained submissions. স্বঘোষিত যোগ্যতা; স্বতন্ত্র ব্যক্তির সংখ্যা বা জাতীয় প্রতিনিধিত্ব নিশ্চিত নয়।";
 }
 function renderPaidFunnel(rows){
- const box=$("paidFunnel");box.replaceChildren(el("h3","AW02 · Facebook paid | অঞ্চলভিত্তিক জরিপ"),el("p","শুরু = যোগ্যতার প্রশ্নে হ্যাঁ। একই আইডির জমা থেকে সমাপ্তির হার। অঞ্চল লিংক থেকে পাওয়া, বসবাসের ঠিকানা নয়। সব সংরক্ষিত AW02 ডেটার সঙ্গে একই সময়ের Meta LPV ও খরচ দিন। ইনপুট সংরক্ষিত হয় না।"));
+ const box=$("paidFunnel");box.replaceChildren(el("h3","AW02 · Facebook paid | অঞ্চলভিত্তিক জরিপ"),el("p","শুরু = যোগ্যতার প্রশ্নে হ্যাঁ। একই আইডির জমা থেকে সমাপ্তির হার। অঞ্চল লিংক থেকে পাওয়া, বসবাসের ঠিকানা নয়। সব সংরক্ষিত AW02 ডেটার সঙ্গে একই সময়ের Meta LPV ও খরচ দিন। ইনপুট সংরক্ষিত হয় না। QA ও অন্যান্য উৎস এই পেইড হিসাবে নেই। ড্যাশ মানে রেকর্ড নেই। মোট কাউন্টারে শুধু পাওয়া রেকর্ড যোগ হয়েছে।"));
  const pct=(a,b)=>b>0?(100*a/b).toFixed(1)+"%":"—";
  for(const [key,label] of [["dhaka_savar","Dhaka + Savar"],["chattogram_sylhet","Chattogram + Sylhet"],["unknown","অঞ্চল অজানা"],["all","সমস্ত পেইড ট্রাফিক"]]){
  const group=rows.filter(x=>key==="all"||x.region===key),sum=k=>group.reduce((a,x)=>a+Number(x[k]),0);
  const started=sum("started"),done=sum("completed"),matched=sum("matched");
  const panel=el("div");panel.className="insights-coverage";panel.append(el("h3",label),el("p","শুরু "+started+" · জমা "+done+" · শুরু ও জমা মিলেছে "+matched+" · সমাপ্তির হার "+pct(matched,started)+" · শুরু হয়েছে, জমা বাকি "+sum("incomplete")+" · শুরু মেলেনি "+sum("unmatched")));
- const events=k=>group.every(row=>Number.isFinite(row.entry?.[k]))?group.reduce((n,row)=>n+Number(row.entry?.[k]||0),0):"—";
- panel.append(el("p",group.some(r=>Object.keys(r.entry||{}).length)?"নতুন কাউন্টার চালুর পর · পেজ রিকোয়েস্ট "+events("page_request")+" · ট্যাব সেশন (আনুমানিক) "+events("session_view")+" · JS চালু "+events("view")+" · প্রথম নির্বাচন "+events("first_input")+" · হ্যাঁ দিয়ে শুরু "+events("eligible")+" · না দিয়ে শেষ "+events("exit")+" · শুরু রেকর্ডে সমস্যা "+events("start_failed")+" · জমায় সমস্যা "+events("submit_failed")+"। একই ব্যক্তি একাধিকবার পেজ খুলতে পারেন।":"প্রথম ধাপের নতুন কাউন্টারে এখনও তথ্য আসেনি।"));
+ const events=k=>group.some(row=>Number.isFinite(row.entry?.[k]))?group.reduce((n,row)=>n+(Number.isFinite(row.entry?.[k])?row.entry[k]:0),0):"—";
+ panel.append(el("p",group.some(r=>Object.keys(r.entry||{}).length)?"নতুন কাউন্টার চালুর পর · পেজ রিকোয়েস্ট "+events("page_request")+" · ট্যাব সেশন (আনুমানিক) "+events("session_view")+" · JS চালু "+events("view")+" · প্রথম নির্বাচন "+events("first_input")+" · হ্যাঁ দিয়ে শুরু "+events("eligible")+" · না দিয়ে শেষ "+events("exit")+" · শুরু রেকর্ডে সমস্যা "+events("start_failed")+" · জমায় সমস্যা "+events("submit_failed")+"। একই ব্যক্তি একাধিকবার পেজ খুলতে পারেন।":"এই অঞ্চলে কোনো কাউন্টার রেকর্ড হয়নি।"));
  panel.append(el("p","প্রশ্নে পৌঁছানো (প্রতি পেজে একবার) · "+Array.from({length:9},(_,i)=>(i+2)+" → "+events("q"+(i+2))).join(" · ")));
- panel.append(el("p","জমার চেষ্টা "+events("attempt")+" · যাচাই ব্যর্থ "+events("invalid")+" · নিরাপত্তা/অনুমতি সমস্যা "+events("security_failed")+" · ধন্যবাদ "+events("thanks")+" · Pixel কিউ "+events("pixel_queued")+" · CAPI গৃহীত "+events("capi_ok")+" · CAPI অনিশ্চিত "+events("capi_failed")+" · — তথ্য অনুপস্থিত। Pixel কিউ প্রাপ্তির প্রমাণ নয়।"));
+ panel.append(el("p","জমার চেষ্টা "+events("attempt")+" · যাচাই ব্যর্থ "+events("invalid")+" · CAPTCHA/অনুমতি সমস্যা "+events("security_failed")+" · ধন্যবাদ "+events("thanks")+" · Pixel কিউ "+events("pixel_queued")+" · CAPI গৃহীত "+events("capi_ok")+" · CAPI ব্যর্থ বা অনিশ্চিত "+events("capi_failed")+" · — তথ্য অনুপস্থিত। Pixel কিউ প্রাপ্তির প্রমাণ নয়।"));
+ panel.append(el("p","রেকর্ডকৃত ভিউ থেকে জমা "+pct(done,events("view"))+" · এটি Meta attribution নয়।"));
  if(key!=="unknown"){
  const field=(name,step)=>{const l=el("label",name+" "),i=el("input");i.type="number";i.min="0";i.step=step;i.style.width="100px";i.setAttribute("aria-label",label+" "+name);l.append(i);panel.append(l);return i};
  const lpv=field("LPV","1"),cost=field(" খরচ (৳)","0.01"),report=el("p");
