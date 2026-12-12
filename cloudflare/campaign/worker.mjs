@@ -67,7 +67,7 @@ export async function handle(req,env,fetcher=fetch,ctx){
  if(req.method==="GET"&&u.pathname.startsWith("/assets/"))return env.ASSETS.fetch(req);
  if(req.method==="GET"&&u.pathname==="/survey")return surveyPage(env,u);
  if(req.method==="GET"&&u.pathname==="/survey.js"&&surveyReady(env,u))return new Response(surveyScript,{headers:{...surveyHeaders,"Content-Type":"application/javascript; charset=utf-8"}});
- if(u.pathname==="/survey/submit"||u.pathname==="/survey/start")return surveySubmit(req,env,fetcher,ctx);
+ if(u.pathname==="/survey/entry"||u.pathname==="/survey/submit"||u.pathname==="/survey/start")return surveySubmit(req,env,fetcher,ctx);
  if(req.method==="GET"&&u.pathname==="/")return page(env,u);
  if(u.pathname==="/measure")return measure(req,env,fetcher);
  if(req.method==="GET"&&u.pathname==="/ga4.js"&&gaReady(env,new URL("/",u.origin)))return new Response(gaScript,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});

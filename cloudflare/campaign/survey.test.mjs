@@ -54,11 +54,25 @@ for(const [label,path,headers,result,meta,ga] of [
 test("paid survey client: 10 steps, consistent links and consented events once",async()=>{
  const steps=Array.from({length:10},(_,i)=>({dataset:i>0&&i<8?{key:"q"+i}:{},querySelector:()=>({setAttribute(){},focus(){}}),querySelectorAll:()=>[{value:"x"}]}));
  const ids={survey:{dataset:{source:"facebook_paid",region:"dhaka_savar",version:"AW02-V1"}},surveyForm:{querySelectorAll:()=>steps,querySelector:()=>({value:"yes"}),addEventListener(){},elements:{note:{value:""},district:{value:""}}},metaOk:{checked:true},gaOk:{checked:true},flow:{remove(){}}};
- const posts=[],tags=[],stored={};
- const ctx={document:{getElementById:k=>ids[k]??={},createElement:()=>({}),head:{append:s=>tags.push(s.src)}},crypto,AbortSignal,navigator:{},history:{replaceState(){}},sessionStorage:{getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v},turnstile:{render:()=>1,getResponse:()=>"test"},scrollTo(){},fetch:async path=>{posts.push(path);return Response.json({ok:true,measure:{event:"matched",ga:"G-TEST123456",pixel:"123456789"}})}};
+ const stages=[],posts=[],tags=[],stored={};
+ const ctx={document:{getElementById:k=>ids[k]??={},createElement:()=>({}),head:{append:s=>tags.push(s.src)}},crypto,AbortSignal,navigator:{},history:{replaceState(){}},sessionStorage:{getItem:k=>stored[k],setItem:(k,v)=>stored[k]=v},turnstile:{render:()=>1,getResponse:()=>"test"},scrollTo(){},fetch:async (path,opt)=>{if(path.startsWith("/survey/entry"))stages.push(JSON.parse(opt.body).stage);else posts.push(path);return Response.json({ok:true,measure:{event:"matched",ga:"G-TEST123456",pixel:"123456789"}})}};
  ctx.window=ctx;vm.runInNewContext(surveyScript,ctx);
  for(let i=0;i<10;i++){assert.equal(tags.length,0);await ids.next.onclick()}
- assert.equal(posts.length,2);assert(posts.every(v=>v.endsWith("utm_content=dhaka_savar")));
+ assert.deepEqual(stages,["view","first_input","eligible"]);assert.equal(posts.length,2);assert(posts.every(v=>v.endsWith("utm_content=dhaka_savar")));
  assert.equal(ctx.fbq.queue[2][3].eventID,"matched");assert.equal(ctx.dataLayer.at(-1)[1],"survey_complete");
  vm.runInNewContext(surveyScript,ctx);assert.equal(tags.length,2)
+});
+test("paid entry collects only anonymous stage and allowlisted link region",async()=>{
+ const url=paidPath.replace("submit","entry");let calls=0;
+ const stub=async(path,o)=>{calls++;assert(path.endsWith("/sm_aw02_entry_v1"));assert.deepEqual(JSON.parse(o.body),{worker_key:env.WORKER_KEY,cohort:"dhaka_savar",stage_name:"exit"});return Response.json(true)};
+ assert.equal((await handle(request({stage:"exit"},url),env,stub)).status,200);
+ for(const [data,path] of [[{stage:"exit",name:"x"},url],[{stage:"other"},url],[{stage:"view"},"/survey/entry?utm_source=owner_qa&utm_medium=test&utm_campaign=AW02"]])assert.equal((await handle(request(data,path),env,stub)).status,400);
+ assert.equal(calls,1)
+});
+test("decline never submits a response and optional consent stays off the first screen",async()=>{
+ const h=await (await handle(new Request(u(paidPath.replace("/submit",""))),config)).text();
+ assert(h.indexOf('id="metaOk"')>h.indexOf('data-step="9"'));
+ const seen=[],ids={survey:{dataset:{source:"facebook_paid",region:"dhaka_savar"}},surveyForm:{querySelectorAll:()=>[{}],querySelector:()=>({value:"no"}),addEventListener(){}}};
+ const c={document:{getElementById:k=>ids[k]??={}},crypto,navigator:{},fetch:async(path,opt)=>seen.push(JSON.parse(opt.body).stage)};c.window=c;
+ vm.runInNewContext(surveyScript,c);await ids.next.onclick();assert.deepEqual(seen,["view","first_input","exit"]);assert.match(ids.thanksText.textContent,/জমা হয়নি/);
 });
