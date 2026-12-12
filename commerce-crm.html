@@ -556,8 +556,10 @@ function renderPaidFunnel(rows){
  const group=rows.filter(x=>key==="all"||x.region===key),sum=k=>group.reduce((a,x)=>a+Number(x[k]),0);
  const started=sum("started"),done=sum("completed"),matched=sum("matched");
  const panel=el("div");panel.className="insights-coverage";panel.append(el("h3",label),el("p","শুরু "+started+" · জমা "+done+" · শুরু ও জমা মিলেছে "+matched+" · সমাপ্তির হার "+pct(matched,started)+" · শুরু হয়েছে, জমা বাকি "+sum("incomplete")+" · শুরু মেলেনি "+sum("unmatched")));
- const events=k=>group.reduce((n,row)=>n+Number(row.entry?.[k]||0),0);
- panel.append(el("p",group.some(r=>Object.keys(r.entry||{}).length)?"নতুন কাউন্টার চালুর পর · পেজ খোলা "+events("view")+" · প্রথম নির্বাচন "+events("first_input")+" · হ্যাঁ দিয়ে শুরু "+events("eligible")+" · না দিয়ে শেষ "+events("exit")+" · শুরু রেকর্ডে সমস্যা "+events("start_failed")+" · জমায় সমস্যা "+events("submit_failed")+"। একই ব্যক্তি একাধিকবার পেজ খুলতে পারেন।":"প্রথম ধাপের নতুন কাউন্টারে এখনও তথ্য আসেনি।"));
+ const events=k=>group.every(row=>Number.isFinite(row.entry?.[k]))?group.reduce((n,row)=>n+Number(row.entry?.[k]||0),0):"—";
+ panel.append(el("p",group.some(r=>Object.keys(r.entry||{}).length)?"নতুন কাউন্টার চালুর পর · পেজ রিকোয়েস্ট "+events("page_request")+" · ট্যাব সেশন (আনুমানিক) "+events("session_view")+" · JS চালু "+events("view")+" · প্রথম নির্বাচন "+events("first_input")+" · হ্যাঁ দিয়ে শুরু "+events("eligible")+" · না দিয়ে শেষ "+events("exit")+" · শুরু রেকর্ডে সমস্যা "+events("start_failed")+" · জমায় সমস্যা "+events("submit_failed")+"। একই ব্যক্তি একাধিকবার পেজ খুলতে পারেন।":"প্রথম ধাপের নতুন কাউন্টারে এখনও তথ্য আসেনি।"));
+ panel.append(el("p","প্রশ্নে পৌঁছানো (প্রতি পেজে একবার) · "+Array.from({length:9},(_,i)=>(i+2)+" → "+events("q"+(i+2))).join(" · ")));
+ panel.append(el("p","জমার চেষ্টা "+events("attempt")+" · যাচাই ব্যর্থ "+events("invalid")+" · নিরাপত্তা/অনুমতি সমস্যা "+events("security_failed")+" · ধন্যবাদ "+events("thanks")+" · Pixel কিউ "+events("pixel_queued")+" · CAPI গৃহীত "+events("capi_ok")+" · CAPI অনিশ্চিত "+events("capi_failed")+" · — তথ্য অনুপস্থিত। Pixel কিউ প্রাপ্তির প্রমাণ নয়।"));
  if(key!=="unknown"){
  const field=(name,step)=>{const l=el("label",name+" "),i=el("input");i.type="number";i.min="0";i.step=step;i.style.width="100px";i.setAttribute("aria-label",label+" "+name);l.append(i);panel.append(l);return i};
  const lpv=field("LPV","1"),cost=field(" খরচ (৳)","0.01"),report=el("p");
