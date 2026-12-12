@@ -155,7 +155,72 @@ function mountInboxContact(t,out){
 }
 function renderInboxDetails(t){const out=$("inboxDetails");out.replaceChildren(el("h3","Conversation details"),el("p",inboxName(t)),el("p","Name source: "+(t.name_source==="owner_confirmed"?"Owner confirmed":t.name_source==="meta_reported"?"Meta reported · automatic":"Unverified")),el("p","Channel: "+inboxLabel(t)),el("p","Reference: "+t.id.slice(0,8)),el("p","Last inbound: "+inboxDate(t.last_inbound)),el("p",t.needs_reply?"Needs reply":"Handled"));const handled=el("button",t.needs_reply?"Mark handled":"Needs reply");handled.type="button";handled.onclick=()=>act(async()=>{await liveInbox("needs_reply",{thread_id:t.id,value:!t.needs_reply});await refreshLiveInbox()});out.append(handled);
 const name=el("input");name.value=t.display_name||"";name.maxLength=150;name.placeholder="যাচাইকৃত customer name";name.setAttribute("aria-label","Verified customer name");const type=el("select");type.setAttribute("aria-label","Conversation classification");for(const [v,label] of Object.entries(inboxClasses)){const o=el("option",label);o.value=v;type.append(o)}type.value=t.classification||"unclassified";type.disabled=["owner_test","validation_test"].includes(t.classification);const evidence=el("input");evidence.maxLength=500;evidence.placeholder="যাচাইয়ের প্রমাণ / নোট";evidence.setAttribute("aria-label","Profile evidence");const save=el("button","Save verified profile");save.type="button";save.onclick=()=>act(async()=>{const proof=evidence.value.trim();if(!proof)throw Error("যাচাইয়ের প্রমাণ লিখুন।");if(!confirm("নাম ও conversation শ্রেণি সত্যিই যাচাই করেছেন?"))return;await inboxProfiles("save",{thread_id:t.id,display_name:name.value.trim()||null,classification:type.value,evidence:proof});await refreshLiveInbox();const latest=inboxThreads.find(x=>x.id===t.id);if(latest&&activeInboxId===t.id){const heading=$("liveMessages").querySelector("h3");if(heading)heading.textContent=inboxName(latest)+" · "+inboxLabel(latest)}});out.append(el("p","নাম অনুমান নয়; কেবল যাচাই করা নাম সংরক্ষণ করুন। Test শ্রেণি locked।"));if(t.channel==="messenger"&&!["owner_test","validation_test"].includes(t.classification)){const lookup=el("button","Fetch Meta name"),status=el("p");lookup.type="button";status.setAttribute("role","status");lookup.onclick=()=>act(async()=>{lookup.disabled=true;status.textContent="Checking provider profile…";try{const r=await metaReport({op:"messenger_profile",thread:t.id});if(!lookup.isConnected||activeInboxId!==t.id)return;if(r.thread_id!==t.id||r.name_source!=="meta_reported"||typeof r.display_name!=="string"||r.saved!==false)throw Error("INVALID_PROFILE_RESPONSE");name.value=r.display_name;status.textContent="Meta-reported name retrieved. Review and save only after confirmation.";if(!evidence.value)evidence.value="Meta profile name retrieved "+r.checked_at+"; owner review required."}catch(e){status.textContent="Profile lookup: "+e.message}finally{lookup.disabled=false}});out.append(lookup,status)}out.append(name,type,evidence,save);mountInboxContact(t,out);const customer=el("a","Customer 360°");customer.href="#customer360";out.append(customer)}
-async function openInboxThread(t){activeInboxId=t.id;const box=$("liveMessages"),timeline=el("div");timeline.dataset.thread=t.id;timeline.className="unified-timeline";box.replaceChildren(el("h3",inboxName(t)+" · "+inboxLabel(t)),el("p",inboxClasses[t.classification]||"Needs classification"),timeline);timeline.append(el("p","Loading chronological conversation…"));renderInboxDetails(t);renderInboxThreads();try{await fillInboxTimeline(t.id,timeline)}catch(e){if(timeline.isConnected)timeline.replaceChildren(el("p","Conversation history unavailable: "+e.message));return}if(activeInboxId!==t.id)return;await liveInbox("read",{thread_id:t.id});await refreshLiveInbox();if(activeInboxId!==t.id)return;if(t.channel==="messenger")await mountMessengerReply(box,t.id);else box.append(el("p","এই channel-এর outbound reply এখানে যাচাই করা হয়নি।"))}
+const waPending=new Set();
+async function mountWhatsAppReply(box,id,timeline){
+ const panel=el("article"),status=el("p"),windowInfo=el("strong"),check=el("button","Verify WhatsApp access"),input=el("textarea"),send=el("button","Send WhatsApp reply");
+ panel.style.cssText="display:grid;gap:10px;min-width:0;overflow-wrap:anywhere";
+ status.setAttribute("role","status");check.type=send.type="button";
+ input.rows=3;input.placeholder="আপনার উত্তর লিখুন…";input.setAttribute("aria-label","WhatsApp reply");
+ input.style.cssText="box-sizing:border-box;width:100%;min-width:0;font:inherit;padding:12px;border:1px solid #998697;border-radius:10px;resize:vertical";
+ panel.append(el("h3","WhatsApp · Owner QA"),windowInfo,check,input,send,status);box.append(panel);
+ const labels={accepted:"Meta accepted · delivery unconfirmed",delivered:"Delivered",read:"Read",rejected:"Rejected",failed:"Delivery failed",reserved:"Pending · do not resend",unknown:"Unknown · do not resend"};
+ const api=async(op,extra={})=>{
+  const response=await fetch(HOST+"/functions/v1/sm-whatsapp-reply",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({op,thread_id:id,...extra}),cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(65000)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||"SESSION_REQUIRED");
+  return result;
+ };
+ const explain=e=>/TOKEN|META|MESSAGING|PERMISSION/.test(e.message)?"WhatsApp token বা asset permission যাচাই হয়নি।":/SESSION|AUTHORIZED/.test(e.message)?"Admin session expired · sign in again":/WINDOW/.test(e.message)?"24-hour window closed":"WhatsApp unavailable · verify access before retrying";
+ let ready=false,busy=true,allowed=false,enabled=false,eligible=false,locked=true;
+ const current=()=>panel.isConnected&&activeInboxId===id;
+ function controls(){
+  check.disabled=busy||!allowed||!token;
+  input.disabled=busy||locked||!eligible||!enabled||!ready||!token;
+  send.disabled=input.disabled||!input.value.trim()||Array.from(input.value.trim()).length>2000||waPending.has(id);
+ }
+ input.oninput=controls;controls();
+ async function reload(){
+  const [h,context]=await Promise.all([api("history"),inboxContext("read",id)]);
+  if(!current())return;
+  if(context.thread_id!==id||!Array.isArray(context.timeline)||!Array.isArray(h.rows))throw Error("HISTORY");
+  allowed=h.mode==="owner_test"&&h.test_allowed===true&&h.reply_allowed===true;
+  enabled=allowed&&h.enabled===true;eligible=h.eligible===true;
+  locked=h.rows.some(m=>["reserved","unknown"].includes(m.state))||waPending.has(id);
+  windowInfo.textContent=(eligible?"24-hour window open":"24-hour window closed")+" · "+(!allowed?"Sending restricted":enabled?"Owner QA only":"Sending disabled");
+  const events=context.timeline.filter(m=>m.direction!=="outgoing"||m.state==="provider_synced").concat(h.rows.map(m=>({...m,direction:"outgoing",occurred_at:m.created_at}))).sort((a,b)=>Date.parse(a.occurred_at)-Date.parse(b.occurred_at));
+  timeline.replaceChildren();
+  for(const m of events){
+   const line=el("div"),out=m.direction==="outgoing";
+   line.className="inbox-bubble"+(out?" outgoing":"");
+   line.append(el("strong",out?"CRM · "+((m.state==="provider_synced"?"Provider synced":labels[m.delivery_state])||labels[m.state]||labels.unknown):"WhatsApp · inbound"),el("p",m.body??("["+m.kind+"]")),el("small",inboxDate(m.occurred_at)));timeline.append(line);
+  }
+  timeline.scrollTop=timeline.scrollHeight;
+  status.textContent=locked?"Dispatch unresolved · do not resend":allowed?"Verify access before sending.":"Owner QA only";
+ }
+ check.onclick=async()=>{
+  if(check.disabled||!current())return;
+  busy=true;ready=false;controls();status.textContent="Checking access…";
+  try{await reload();if(!allowed||!current())return;const v=await api("check");ready=v.token_verified===true&&v.test_only===true&&v.enabled===true&&v.eligible===true;
+   status.textContent=v.token_verified!==true?"Token unverified":locked?"Do not resend · reconciliation required":"Token verified · "+(!v.enabled?"sending disabled":!v.eligible?"window closed":"owner QA only");
+  }catch(e){status.textContent=explain(e)}finally{busy=false;controls()}
+ };
+ send.onclick=async()=>{
+  if(send.disabled||busy||waPending.has(id)||!current())return;
+  const request_id=crypto.randomUUID(),text=input.value.trim();
+  busy=true;ready=false;waPending.add(id);controls();status.textContent="Sending…";
+  let note=labels.unknown;
+  try{
+   const r=await api("send",{request_id,text});
+   note=(r.reused?"No new dispatch · ":"")+(labels[r.state]||labels.unknown);
+   if(r.state==="accepted")input.value="";
+   if(["accepted","rejected"].includes(r.state))waPending.delete(id);
+  }catch(e){note=explain(e)+" · "+labels.unknown}
+  try{await reload();await refreshLiveInbox()}catch{note+=" · refresh unavailable"}
+  finally{status.textContent=note;busy=false;controls()}
+ };
+ try{await reload()}catch(e){status.textContent=explain(e)}finally{busy=false;controls()}
+}
+async function openInboxThread(t){activeInboxId=t.id;const box=$("liveMessages"),timeline=el("div");timeline.dataset.thread=t.id;timeline.className="unified-timeline";box.replaceChildren(el("h3",inboxName(t)+" · "+inboxLabel(t)),el("p",inboxClasses[t.classification]||"Needs classification"),timeline);timeline.append(el("p","Loading chronological conversation…"));renderInboxDetails(t);renderInboxThreads();try{await fillInboxTimeline(t.id,timeline)}catch(e){if(timeline.isConnected)timeline.replaceChildren(el("p","Conversation history unavailable: "+e.message));return}if(activeInboxId!==t.id)return;await liveInbox("read",{thread_id:t.id});await refreshLiveInbox();if(activeInboxId!==t.id)return;if(t.channel==="messenger")await mountMessengerReply(box,t.id);else if(t.channel==="whatsapp"&&timeline.isConnected)await mountWhatsAppReply(box,t.id,timeline);else box.append(el("p","এই channel-এর outbound reply এখানে যাচাই করা হয়নি।"))}
 $("inboxChannel").onchange=renderInboxThreads;$("inboxState").onchange=renderInboxThreads;$("inboxClass").onchange=renderInboxThreads;$("inboxSearch").oninput=renderInboxThreads;
 async function refreshLiveInbox(){const data=await inboxProfiles("list");if(!Array.isArray(data.channels)||!Array.isArray(data.threads))throw Error("INVALID_INBOX_PROFILE");$("liveInboxStatus").textContent=data.channels.map(x=>x.channel+": "+(x.enabled?"Ingestion enabled":x.configured?"Configured · closed":"Configuration required")).join(" · ");inboxThreads=[...new Map(data.threads.map(t=>[t.id,t])).values()];renderInboxThreads();const selected=inboxThreads.find(t=>t.id===activeInboxId);if(selected)renderInboxDetails(selected);else if(activeInboxId){activeInboxId=null;$("liveMessages").replaceChildren(el("p","Conversation list থেকে নতুন করে নির্বাচন করুন।"));$("inboxDetails").replaceChildren(el("h3","Details"))}}
 $("refreshLiveInbox").onclick=()=>act(refreshLiveInbox);
