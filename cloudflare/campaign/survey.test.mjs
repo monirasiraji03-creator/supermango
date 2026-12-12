@@ -87,3 +87,24 @@ test("page request count excludes QA and GPC and ignores storage failures",async
 test("client cannot claim server acceptance",async()=>{
  for(const stage of ["page_request","capi_ok","capi_failed"])assert.equal((await handle(request({stage},paidPath.replace("submit","entry")),env,()=>{throw Error()})).status,400)
 });
+
+test("AW02 keeps GPC browser-only consent out of request headers", async()=>{
+ const steps=Array.from({length:10},(_,i)=>({dataset:i>0&&i<8?{key:"q"+i}:{},querySelector:()=>({setAttribute(){},focus(){}}),querySelectorAll:()=>[{value:"x"}]}));
+ const ids={survey:{dataset:{source:"facebook_paid",region:"chattogram_sylhet",version:"AW02-V1"}},surveyForm:{querySelectorAll:()=>steps,querySelector:()=>({value:"yes"}),addEventListener(){},elements:{note:{value:""},district:{value:""}}},metaOk:{checked:true},gaOk:{checked:true}};
+ const posts=[];
+ const c={scrollTo(){},crypto,AbortSignal,navigator:{globalPrivacyControl:true},turnstile:{render:()=>1,getResponse:()=>"mock"},document:{getElementById:k=>ids[k]??={}},fetch:async(url,init)=>{posts.push([url,init.headers]);return Response.json({ok:true})}};
+ c.window=c;vm.runInNewContext(surveyScript,c);
+ for(let i=0;i<10;i++)await ids.next.onclick();
+ assert.equal(posts.length,2);assert(posts.every(([url])=>url.endsWith("utm_content=chattogram_sylhet")));
+ assert.equal(posts[1][1]["X-SM-Meta"],"no");assert.equal(posts[1][1]["X-SM-GA"],"no");assert.equal(c.fbq,undefined)
+});
+test("unconfirmed Meta receipt cannot fail a valid save or be counted as accepted",async()=>{
+ const jobs=[],stages=[];
+ const r=await handle(request(payload(),paidPath,opt),config,async(url,init)=>{
+ if(url.includes("turnstile"))return Response.json({success:true,action:"sm_research",hostname:u().hostname});
+ if(url.includes("graph.facebook.com"))return Response.json({events_received:0});
+ if(url.includes("sm_aw02_entry_v1")){stages.push(JSON.parse(init.body).stage_name);return Response.json(true)}
+ return Response.json({ok:true,duplicate:false})
+ },{waitUntil:p=>jobs.push(p)});
+ await Promise.all(jobs);assert.equal((await r.json()).ok,true);assert.deepEqual(stages,["capi_failed"])
+});

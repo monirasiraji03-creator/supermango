@@ -38,12 +38,13 @@ const $=id=>document.getElementById(id),steps=[...form.querySelectorAll(".step")
 let step=0,busy=false,widget=null,id=crypto.randomUUID?.()||"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(Number(c)^crypto.getRandomValues(new Uint8Array(1))[0]&15>>Number(c)/4).toString(16)),startRecorded=false;try{id=sessionStorage.getItem(key)||id;}catch{}
 function surveyQuery(){const query=root.dataset.source==="facebook_paid"?"?utm_source=facebook&utm_medium=paid_social&utm_campaign=AW02":root.dataset.source==="facebook_organic"?"?utm_source=facebook&utm_medium=organic&utm_campaign=AW02":root.dataset.source==="owner_qa"?"?utm_source=owner_qa&utm_medium=test&utm_campaign=AW02":root.dataset.source==="other"?"?utm_source=other":"";return query+((root.dataset.region==="dhaka_savar"||root.dataset.region==="chattogram_sylhet")?"&utm_content="+root.dataset.region:"");}
 const seen=new Set();
+// SurveyView = view and SurveyStart = successful start RPC. No Meta consent at these steps.
 function countEntry(stage){
  if(root.dataset.source!=="facebook_paid"||navigator.globalPrivacyControl===true||seen.has(stage))return;
  seen.add(stage);
- try{fetch("/survey/entry"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",keepalive:true,referrerPolicy:"no-referrer",body:JSON.stringify({stage})}).catch(()=>{})}catch{}
+ try{fetch("/survey/entry"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",keepalive:true,referrerPolicy:"no-referrer",body:JSON.stringify({stage})}).then(r=>{if(!r?.ok)seen.delete(stage)}).catch(()=>seen.delete(stage))}catch{seen.delete(stage)}
 }
-form.addEventListener("change",e=>{if(e.target.name==="eligible")countEntry("first_input")});
+for(const type of ["input","change"])form.addEventListener(type,e=>{if(e.target.name==="eligible")countEntry("first_input")});
 async function recordStart(){if(startRecorded)return;try{const r=await fetch("/survey/start"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout?.(3500),body:JSON.stringify({id,version:root.dataset.version,consent:true,eligible:true})});const j=await r.json();startRecorded=r.ok&&j.ok===true;}catch{}}
 function show(msg){status.textContent=msg||""}
 function afterSave(m){
@@ -68,7 +69,7 @@ function afterSave(m){
 }
 function finish(saved){$("flow").hidden=true;$("thanks").hidden=false;$("thanksText").textContent=saved?"আপনার মূল্যবান সময় ও মতামত আমাদের আরও ভালো আম এবং উন্নত সেবা দিতে সাহায্য করবে।":"সময় দেওয়ার জন্য ধন্যবাদ! এই জরিপটি গত দুই মৌসুমে আম কিনেছেন এমন মানুষের জন্য। আপনার কোনো উত্তর জমা হয়নি।";$("club").hidden=!saved||root.dataset.source==="owner_qa";}
 window.addEventListener?.("load",()=>{if(step===9&&widget===null&&window.turnstile)render()});
-function render(){if(step>0)countEntry("q"+(step+1));steps.forEach((s,i)=>s.hidden=i!==step);$("progress").value=step+1;$("progressText").textContent="প্রশ্ন "+(step+1).toLocaleString("bn-BD")+" / ১০";back.hidden=step===0;next.textContent=step===9?"মতামত পাঠান":"এগিয়ে যাই";show("");if(step===9&&widget===null){if(window.turnstile){widget=turnstile.render("#captcha",{sitekey:root.dataset.sitekey,action:"sm_research",theme:"light","error-callback":()=>show("যাচাই শেষ হয়নি। আবার চেষ্টা করুন।")});}else show("একটু অপেক্ষা করুন, যাচাই হচ্ছে। প্রয়োজন হলে পেজটি আবার খুলুন।");}if(step>0){const legend=steps[step].querySelector("legend");legend.setAttribute("tabindex","-1");legend.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}}
+function render(){if(step>0)countEntry("q"+(step+1));steps.forEach((s,i)=>s.hidden=i!==step);$("progress").value=step+1;$("progressText").textContent="প্রশ্ন "+(step+1).toLocaleString("bn-BD")+" / ১০";back.hidden=step===0;next.textContent=step===9?"মতামত পাঠান":"এগিয়ে যাই";show("");if(step===9&&widget===null){if(window.turnstile){widget=turnstile.render("#captcha",{sitekey:root.dataset.sitekey,action:"sm_research",theme:"light","error-callback":()=>{countEntry("security_failed");show("যাচাই শেষ হয়নি। আবার চেষ্টা করুন।")}});}else show("একটু অপেক্ষা করুন, যাচাই হচ্ছে। প্রয়োজন হলে পেজটি আবার খুলুন।");}if(step>0){const legend=steps[step].querySelector("legend");legend.setAttribute("tabindex","-1");legend.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}}
 function values(s){return [...s.querySelectorAll('input[name="'+s.dataset.key+'"]:checked')].map(e=>e.value);}
 form.addEventListener("change",e=>{const s=e.target.closest(".step");if(!s?.dataset.key||e.target.type!=="checkbox")return;const selected=[...s.querySelectorAll("input:checked")];if(e.target.value==="none"&&e.target.checked)selected.forEach(x=>{if(x!==e.target)x.checked=false});else if(e.target.checked){selected.filter(x=>x.value==="none").forEach(x=>x.checked=false);if(values(s).length>Number(s.dataset.max)){e.target.checked=false;show("সর্বোচ্চ "+Number(s.dataset.max).toLocaleString("bn-BD")+"টি উত্তর দিতে পারবেন।");return}}show("");});
 back.onclick=()=>{if(!busy&&step>0){step--;render()}};
@@ -84,7 +85,7 @@ next.onclick=async()=>{if(busy)return;const s=steps[step];if(step===0){const eli
  busy=true;next.disabled=true;back.disabled=true;show("আপনার মতামত পাঠানো হচ্ছে…");
  try{
  if(!startRecorded)await recordStart();
- const r=await fetch("/survey/submit"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json","X-SM-Meta":$("metaOk")?.checked?"yes":"no","X-SM-GA":$("gaOk")?.checked?"yes":"no"},credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(payload)});const j=await r.json();if(r.status===403)countEntry("security_failed");if(!r.ok||j.ok!==true)throw Error(r.status===429?"দয়া করে কিছুক্ষণ পর আবার চেষ্টা করুন।":r.status===409?"এই জরিপে আপনার মতামত আগেই পাঠানো হয়েছে।":"মতামত পাঠানো যায়নি। আবার চেষ্টা করুন।");try{sessionStorage.setItem(key+"-done","yes")}catch{}finish(true);countEntry("thanks");try{if(j.measure)afterSave(j.measure)}catch{}
+ const r=await fetch("/survey/submit"+surveyQuery(),{method:"POST",headers:{"Content-Type":"application/json","X-SM-Meta":navigator.globalPrivacyControl!==true&&$("metaOk")?.checked?"yes":"no","X-SM-GA":navigator.globalPrivacyControl!==true&&$("gaOk")?.checked?"yes":"no"},credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify(payload)});const j=await r.json();if(r.status===403)countEntry("security_failed");if(!r.ok||j.ok!==true)throw Error(r.status===429?"দয়া করে কিছুক্ষণ পর আবার চেষ্টা করুন।":r.status===409?"এই জরিপে আপনার মতামত আগেই পাঠানো হয়েছে।":"মতামত পাঠানো যায়নি। আবার চেষ্টা করুন।");try{sessionStorage.setItem(key+"-done","yes")}catch{}finish(true);countEntry("thanks");try{if(j.measure)afterSave(j.measure)}catch{}
  }catch(e){countEntry("submit_failed");show(e.message||"সংযোগ সমস্যা। আবার চেষ্টা করুন।");if(widget!==null&&window.turnstile)turnstile.reset(widget)}finally{busy=false;next.disabled=false;back.disabled=false}};
 try{if(sessionStorage.getItem(key+"-done")==="yes"){finish(true);return}}catch{}
 render();countEntry("view");
@@ -94,7 +95,7 @@ if(root.dataset.source==="facebook_paid"&&navigator.globalPrivacyControl!==true)
 })();`;
 export const validStart=p=>!!p&&!Array.isArray(p)&&typeof p==="object"&&Object.keys(p).sort().join(",")==="consent,eligible,id,version"&&p.version===version&&p.consent===true&&p.eligible===true&&typeof p.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.id);
 export async function serverStage(env,u,stage_name,fetcher){
- try{await fetcher(endpoint.replace("sm_research_event_v2","sm_aw02_entry_v1"),{method:"POST",redirect:"error",headers:{apikey:publishable,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,cohort:regionOf(u),stage_name}),signal:AbortSignal.timeout(4000)})}catch{}
+ try{const result=await fetcher(endpoint.replace("sm_research_event_v2","sm_aw02_entry_v1"),{method:"POST",redirect:"error",headers:{apikey:publishable,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,cohort:regionOf(u),stage_name}),signal:AbortSignal.timeout(4000)});if(result.ok&&await result.json()===true)return true}catch{} console.warn("AW02 stage write unconfirmed",stage_name);return false
 }
 export async function surveySubmit(req,env,fetcher=fetch,ctx){
  const u=new URL(req.url),start=u.pathname==="/survey/start";
