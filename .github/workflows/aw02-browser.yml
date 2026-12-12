@@ -1,0 +1,20 @@
+name: AW02 browser regression
+on:
+  push:
+    branches: [aw02/isolated-browser-check-dec13b]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test mobile and desktop locally with all requests intercepted
+        run: |
+          python -m venv /tmp/env
+          /tmp/env/bin/pip install -q playwright
+          node render-qa.mjs
+          /tmp/env/bin/python browser-qa.py
