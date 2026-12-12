@@ -1,0 +1,24 @@
+name: AW02 isolated Worker runtime test
+on:
+  push:
+    branches: [aw02/isolated-browser-check-runtime]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare request modes at the production compatibility date
+        run: |
+          npm install --no-audit --no-fund miniflare@4
+          node --input-type=module <<'JS'
+          import {Miniflare} from "miniflare";
+          import fs from 'node:fs'
+          const compatibilityDate=fs.readFileSync("cloudflare/campaign/wrangler.jsonc","utf8").match(/"compatibility_date": "([0-9-]+)"/)[1]
+          const mf=new Miniflare({modules:true,compatibilityDate,script:`export default {fetch(){const out={};for(const redirect of ['error','manual']){try{out[redirect]=new Request("https://invalid.example/",{redirect}).redirect}catch(e){out[redirect]=e.message}}return Response.json(out)}}`})
+          try {const result=await (await mf.dispatchFetch("http://localhost/")).json();console.log("Mode check",compatibilityDate,JSON.stringify(result));if(result.manual!=="manual")process.exitCode=1}finally{await mf.dispose()}
+          JS
