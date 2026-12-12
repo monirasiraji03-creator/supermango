@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {gaReady,gaScript,gaMarkup} from "./ga4.mjs";
+import {handle} from "./worker.mjs";
+const env={SM_GA4_OPEN:"true",SM_GA4_MEASUREMENT_ID:"G-TEST123456",SM_CAMPAIGN_CANONICAL_ORIGIN:"https://supermangobd.com",SM_CAMPAIGN_ALLOWED_HOSTS:"supermangobd.com,super-mango-campaign.minhazsiraji.workers.dev",MEASUREMENT_OPEN:"true",WORKER_KEY:"a".repeat(64),SM_PRIORITY_PROFILE_V3:"true",SM_PRIORITY_SYNC_READY:"true",CAMPAIGN_OPEN:"true",TURNSTILE_SECRET:"test-only-secret"};
+const u=(p="/")=>new URL(p,env.SM_CAMPAIGN_CANONICAL_ORIGIN);
+function browser(search="",stored=null,hash=""){
+ const els={},appended=[],storage=new Map(stored?[["sm-ga4-consent-v1",stored]]:[]);let reloads=0;
+ for(const id of ["sm-ga4-choice","sm-ga4-allow","sm-ga4-deny","sm-ga4-state"])els[id]={dataset:{id:env.SM_GA4_MEASUREMENT_ID},addEventListener(n,f){this[n]=f}};
+ const win={},doc={documentElement:{lang:"bn"},getElementById:id=>els[id],createElement:()=>({}),head:{appendChild:t=>appended.push(t)},cookie:"sm_ga4_ga=example; other=example"};
+ vm.runInNewContext(gaScript,{window:win,document:doc,location:{pathname:"/",origin:u().origin,hostname:u().hostname,search,hash,reload:()=>reloads++},URL,URLSearchParams,sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},encodeURIComponent,Date});
+ return {els,win,appended,storage,reloads:()=>reloads,click:id=>els["sm-ga4-"+id].click(),commands:()=>Array.from(win.dataLayer||[],x=>Array.from(x))};
+}
+test("runtime flag and canonical only",()=>{assert.equal(gaReady(env,u()),true);assert.equal(gaReady({...env,SM_GA4_OPEN:"false"},u()),false);assert.equal(gaReady({...env,SM_GA4_MEASUREMENT_ID:"invalid"},u()),false);assert.equal(gaReady(env,u("/join")),false);assert.equal(gaReady(env,new URL("https://super-mango-campaign.minhazsiraji.workers.dev/")),false)});
+test("no tag or events before consent; old consent independent",()=>{const b=browser();assert.equal(b.appended.length,0);assert.equal(b.commands().length,0);assert.equal(b.win["ga-disable-"+env.SM_GA4_MEASUREMENT_ID],true);b.click("deny");assert.equal(b.appended.length,0)});
+test("explicit grant sends one page_view, advertising denied, safe config",()=>{const b=browser("?utm_source=facebook&ref=SM-DEC-07");b.click("allow");b.click("allow");assert.equal(b.appended.length,1);assert.equal(b.appended[0].referrerPolicy,"no-referrer");const c=b.commands();assert.equal(c.filter(x=>x[0]==="event").length,1);assert.equal(c[1][2].ad_storage,"denied");assert.equal(c[1][2].analytics_storage,"granted");assert.equal(c[3][2].send_page_view,false);assert.equal(c[3][2].allow_google_signals,false);assert.equal(c[3][2].page_referrer,"");assert.equal(c[3][2].cookie_expires,86400);assert.equal(c[4][1],"page_view")});
+test("unknown query values block tag even after stored consent",()=>{for(const q of ["?phone=01234567890","?utm_source=unapproved","?ref=123456789","?utm_campaign=unknown"]){const b=browser(q,"yes");b.click("allow");assert.equal(b.appended.length,0)}});
+test("QA labelled and withdrawal reload disables",()=>{const b=browser("?utm_source=owner_qa&utm_medium=test&utm_campaign=AW01");b.click("allow");assert.equal(b.commands()[4][2].qa_test,"owner_qa");assert.equal(b.commands()[4][2].debug_mode,true);b.click("deny");assert.equal(b.win["ga-disable-"+env.SM_GA4_MEASUREMENT_ID],true);assert.equal(b.storage.get("sm-ga4-consent-v1"),"no");assert.equal(b.reloads(),1)});
+test("home integration and original registration/first-party script, no auto external tag",async()=>{const r=await handle(new Request(u()),env);const h=await r.text();assert.equal(r.status,200);assert.match(h,/id="sm-ga4-choice"/);assert.match(h,/name="customer_name"/);assert.match(h,/src="\/analytics.js"/);assert.match(h,/src="\/ga4.js"/);assert.doesNotMatch(h,/src="https:\/\/www.googletagmanager.com/);assert.match(r.headers.get("content-security-policy"),/www.googletagmanager.com/);const off=await handle(new Request(u()),{...env,SM_GA4_OPEN:"false"});assert.doesNotMatch(await off.text(),/sm-ga4-choice/);assert.doesNotMatch(off.headers.get("content-security-policy"),/googletagmanager/);const script=await handle(new Request(u("/ga4.js")),env);assert.equal(script.status,200);assert.equal(await script.text(),gaScript)});
+test("blog remains isolated",async()=>{const r=await handle(new Request(u("/blog")),env);assert.equal(r.status,200);assert.doesNotMatch(await r.text(),/sm-ga4-choice/);assert.doesNotMatch(r.headers.get("content-security-policy"),/googletagmanager/)});
+
+test("unknown fragment fails closed",()=>{const b=browser("","yes","#private-value");b.click("allow");assert.equal(b.appended.length,0)});
