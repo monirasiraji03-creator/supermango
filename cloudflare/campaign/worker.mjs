@@ -44,6 +44,28 @@ export async function handle(req,env,fetcher=fetch,ctx){
  const u=new URL(req.url);
  if(!allowedHosts(env).includes(u.hostname))return new Response("Not found",{status:404});
  const canonical=canonicalOrigin(env);
+ // Temporary, expiring diagnostic. Removed immediately after receipt check.
+ if(u.origin===canonical && u.pathname==="/aw02-check-97e0a5d097fea5a67a92abe9ce324fa203d96e28"){
+  const reply=(msg,type="text/plain",status=200)=>new Response(msg,{status,headers:{...surveyHeaders,"Content-Type":type+"; charset=utf-8"}});
+  if(Date.now()>1797118856000 || req.headers.get("Sec-GPC")==="1" || env.SM_SURVEY_META_OPEN!=="true" || !env.SM_SURVEY_CAPI_TOKEN || !/^\d{6,24}$/.test(env.SM_META_PIXEL_ID)||!/^v\d\d\.0$/.test(env.SM_GRAPH_VERSION))return reply("Unavailable","text/plain",403);
+  if(req.method==="GET"&&!u.search)return reply('<!doctype html><title>AW02 owner test</title><h1>AW02 owner diagnostic</h1><p>Send one non-conversion diagnostic to Meta via Pixel and CAPI using IP, browser information and cookies. No survey response will be saved.</p><button>Allow and test</button><p id="result"></p><script src="?client"></script>',"text/html");
+  if(req.method==="GET"&&u.search==="?client")return reply(`document.querySelector("button").onclick=async function(){
+   this.disabled=true;const out=document.querySelector("#result");
+   if(navigator.globalPrivacyControl||sessionStorage.getItem(location.pathname)){out.textContent="Blocked or previously tested";return}
+   sessionStorage.setItem(location.pathname,"1");
+   const path=location.pathname;history.replaceState(null,"","/survey");
+   const q=window.fbq=function(){q.callMethod?q.callMethod.apply(q,arguments):q.queue.push(arguments)};
+   window._fbq=q;q.queue=[];q.push=q;q.loaded=true;q.version="2.0";
+   q("set","autoConfig",false,"${env.SM_META_PIXEL_ID}");q("init","${env.SM_META_PIXEL_ID}");q("trackCustom","SMDedupDiagnostic",{},{eventID:"aw02-1bd5631097b4056f54"});
+   const s=document.createElement("script");s.src="https://connect.facebook.net/en_US/fbevents.js";s.onload=()=>out.append(" Pixel script loaded ");s.onerror=()=>out.append(" Pixel script failed ");document.head.append(s);
+   try{const response=await fetch(path,{method:"POST",headers:{"X-QA":"consent"},credentials:"omit"});out.append(await response.text())}catch{out.append("Request failed")}
+  }`,"application/javascript");
+  if(req.method!=="POST"||req.headers.get("origin")!==u.origin||req.headers.get("X-QA")!=="consent")return reply("Denied","text/plain",403);
+  const data=[{event_name:"SMDedupDiagnostic",event_id:"aw02-1bd5631097b4056f54",action_source:"website",event_source_url:u.origin+"/survey",event_time:Math.floor(Date.now()/1000),user_data:{client_ip_address:req.headers.get("cf-connecting-ip"),client_user_agent:req.headers.get("user-agent")}}];
+  const r=await fetcher("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+env.SM_META_PIXEL_ID+"/events",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN},body:JSON.stringify({data,test_event_code:"TEST26261"}),signal:AbortSignal.timeout(8000)});
+  const result=await r.json();return reply(JSON.stringify({status:r.status,received:result.events_received??0,code:result.error?.code??0}));
+ }
+
  if(req.method==="GET"&&canonical===u.origin&&u.pathname==="/"+indexNowKey+".txt"){
   return new Response(indexNowKey,{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"public, max-age=300","X-Robots-Tag":"noindex"}});
  }
