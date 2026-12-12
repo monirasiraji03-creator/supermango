@@ -1,0 +1,33 @@
+name: AW02 diagnostic expiry check
+on:
+  push:
+    branches: [aw02/isolated-browser-check-expiry]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 1f9a5a4141484abd221bb4d6f3344696e53f33a5
+          persist-credentials: false
+      - name: Validate automatic expiry without executing scripts or recording events
+        run: |
+          python - <<'PY'
+          import re,urllib.request as u,urllib.error as e,time
+          src=open('cloudflare/campaign/worker.mjs').read()
+          path=re.search(r'/aw02-check-[0-9a-f]{40}',src).group()
+          for i in range(12):
+              try:
+                  with u.urlopen('https://supermangobd.com'+path,timeout=10) as r:
+                      assert b'AW02 owner' in r.read()
+              except e.HTTPError as ex:
+                  if ex.code==404 or (ex.code==403 and ex.read()==b'Unavailable'):
+                      print('Diagnostic closed',ex.code)
+                      break
+                  raise ValueError(ex.code)
+              time.sleep(25)
+          else: raise ValueError("Diagnostic still open")
+          PY
