@@ -95,7 +95,7 @@ if(root.dataset.source==="facebook_paid"&&navigator.globalPrivacyControl!==true)
 })();`;
 export const validStart=p=>!!p&&!Array.isArray(p)&&typeof p==="object"&&Object.keys(p).sort().join(",")==="consent,eligible,id,version"&&p.version===version&&p.consent===true&&p.eligible===true&&typeof p.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.id);
 export async function serverStage(env,u,stage_name,fetcher){
- try{const result=await fetcher(endpoint.replace("sm_research_event_v2","sm_aw02_entry_v1"),{method:"POST",redirect:"error",headers:{apikey:publishable,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,cohort:regionOf(u),stage_name}),signal:AbortSignal.timeout(4000)});if(result.ok&&await result.json()===true)return true}catch{} console.warn("AW02 stage write unconfirmed",stage_name);return false
+ try{const result=await fetcher(endpoint.replace("sm_research_event_v2","sm_aw02_entry_v1"),{method:"POST",redirect:"manual",headers:{apikey:publishable,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,cohort:regionOf(u),stage_name}),signal:AbortSignal.timeout(4000)});if(result.ok&&await result.json()===true)return true}catch{} console.warn("AW02 stage write unconfirmed",stage_name);return false
 }
 export async function surveySubmit(req,env,fetcher=fetch,ctx){
  const u=new URL(req.url),start=u.pathname==="/survey/start";
@@ -131,7 +131,7 @@ export async function surveySubmit(req,env,fetcher=fetch,ctx){
  if(px&&ctx?.waitUntil&&env.SM_SURVEY_CAPI_TOKEN&&/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||"")){
  const data=[{event_name:"SurveyComplete",event_id:event,event_time:Math.floor(Date.now()/1000),action_source:"website",event_source_url:u.origin+"/survey",user_data:{client_ip_address:ip,client_user_agent:(req.headers.get("User-Agent")||"").slice(0,512)},custom_data:{utm_content:regionOf(u)}}];
  ctx.waitUntil(Promise.resolve().then(async()=>{
- const sent=await fetcher("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+px+"/events",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN},body:JSON.stringify({data}),signal:AbortSignal.timeout(5000)});
+ const sent=await fetcher("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+px+"/events",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data}),signal:AbortSignal.timeout(5000)});
  if(!sent.ok||(await sent.json()).events_received!==1)throw Error()
  }).then(()=>serverStage(env,u,"capi_ok",fetcher),()=>serverStage(env,u,"capi_failed",fetcher)))}
  return json({ok:true,measure:{event,pixel:px,ga}})}

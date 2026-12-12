@@ -108,3 +108,18 @@ test("unconfirmed Meta receipt cannot fail a valid save or be counted as accepte
  },{waitUntil:p=>jobs.push(p)});
  await Promise.all(jobs);assert.equal((await r.json()).ok,true);assert.deepEqual(stages,["capi_failed"])
 });
+
+test("Worker compatibility: reject redirects manually for both server counters and CAPI",async()=>{
+ const jobs=[],calls=[];
+ const r=await handle(request(payload(),paidPath,opt),config,async(url,init)=>{
+ if(url.includes("turnstile"))return Response.json({success:true,action:"sm_research",hostname:u().hostname});
+ if(url.includes("graph.facebook.com")||url.includes("sm_aw02_entry_v1")){
+  calls.push([init.redirect,JSON.parse(init.body).stage_name||"graph"]);
+  return new Response(null,{status:302,headers:{location:"https://invalid.example/"}})
+ }
+ return Response.json({ok:true,duplicate:false})
+ },{waitUntil:p=>jobs.push(p)});
+ await Promise.all(jobs);
+ assert.equal((await r.json()).ok,true);
+ assert.deepEqual(calls,[["manual","graph"],["manual","capi_failed"]])
+});
