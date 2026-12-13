@@ -51,7 +51,7 @@ export async function handle(req,env,fetcher=fetch,ctx){
  if(meta&&u.pathname==="/web-meta"){
  const step=async(eid,kind,step)=>{
  try{
- const r=await fetcher(endpoint.replace("sm_campaign_capture_v20","sm_meta_step"),{method:"POST",redirect:"error",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,eid,kind,step}),signal:AbortSignal.timeout(3000)});
+ const r=await fetcher(endpoint.replace("sm_campaign_capture_v20","sm_meta_step"),{method:"POST",redirect:"manual",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,eid,kind,step}),signal:AbortSignal.timeout(3000)});
  return r.ok&&await r.json()===true;
  }catch{return false}
  };
