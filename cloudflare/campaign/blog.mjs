@@ -36,15 +36,15 @@ const styles = `
 
 
 // Public channel URL is optional; only canonical WhatsApp channel links are accepted.
-export function channelFollowMarkup(value, en=false) {
+export function channelFollowMarkup(value, en=false, tracking="") {
   if(typeof value!=="string" || !/^https:\/\/whatsapp\.com\/channel\/[A-Za-z0-9]{22,32}$/.test(value))return "";
   const heading=en?"Get mango season updates first":"আমের মৌসুমের খবর সবার আগে!";
   const desc=en?"Follow our WhatsApp Channel for mango varieties, orchard stories and harvest updates.":"আমের জাত, বাগানের গল্প ও হার্ভেস্ট আপডেট পেতে আমাদের WhatsApp Channel-এ যুক্ত হোন।";
   const label=en?"Follow on WhatsApp":"WhatsApp Channel Follow করুন";
-  return `<aside aria-labelledby="wa-channel-title" style="box-sizing:border-box;margin:24px 0;padding:clamp(16px,4vw,28px);background:#36081f;color:#fff;border-radius:16px;overflow-wrap:anywhere"><h2 id="wa-channel-title" style="color:#ffe3a4;margin:0 0 8px;font-size:clamp(20px,4vw,26px)">${heading}</h2><p style="margin:0 0 16px;color:#fff">${desc}</p><a href="${value}" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;padding:10px 18px;background:#167744;color:#fff;font-weight:700;line-height:1.4;text-align:center;text-decoration:none;border:1px solid #9fe4b5;border-radius:10px">${label} →</a></aside>`;
+  return `<aside aria-labelledby="wa-channel-title" style="box-sizing:border-box;margin:24px 0;padding:clamp(16px,4vw,28px);background:#36081f;color:#fff;border-radius:16px;overflow-wrap:anywhere"><h2 id="wa-channel-title" style="color:#ffe3a4;margin:0 0 8px;font-size:clamp(20px,4vw,26px)">${heading}</h2><p style="margin:0 0 16px;color:#fff">${desc}</p><a data-sm-channel href="${value}" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;padding:10px 18px;background:#167744;color:#fff;font-weight:700;line-height:1.4;text-align:center;text-decoration:none;border:1px solid #9fe4b5;border-radius:10px">${label} →</a>${tracking}</aside>`;
 }
 
-export function blogPage(path, origin, registrationOpen, headers, escape, channelUrl) {
+export function blogPage(path, origin, registrationOpen, headers, escape, channelUrl, tracking="") {
   const isIndex = path === "/blog";
   const post = posts.find(item => postPath(item) === path);
   if (!isIndex && !post) return null;
@@ -113,5 +113,5 @@ ${related.length ? `<section aria-labelledby="related-guides"><h2 id="related-gu
 <title>${escape(title)} | Super Mango</title><meta name="description" content="${escape(description)}">${image ? '<meta name="robots" content="max-image-preview:large">' : ""}${social}
 <style>@import url(https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap);${styles}</style></head>
 <body><header><nav class="wrap nav" aria-label="প্রধান মেনু"><a class="brand" href="/"><img src="/assets/sm-brand-emblem-v12.webp" width="34" height="34" alt="">SUPER MANGO</a><a href="/blog"${isIndex ? ' aria-current="page"' : ""}>${blogTitle}</a></nav></header>
-<main class="wrap">${post?.cultivar ? '<nav aria-label="পেজের অবস্থান" class="breadcrumb"><a href="/">Super Mango</a> / <a href="/blog#varieties">আমের জাত</a></nav>' : ""}${content}${signup}${channelFollowMarkup(channelUrl)}</main><footer><div class="wrap"><a href="/#privacy">গোপনীয়তা ও সম্মতি</a></div></footer></body></html>`, { headers });
+<main class="wrap">${post?.cultivar ? '<nav aria-label="পেজের অবস্থান" class="breadcrumb"><a href="/">Super Mango</a> / <a href="/blog#varieties">আমের জাত</a></nav>' : ""}${content}${signup}${channelFollowMarkup(channelUrl,false,tracking)}</main><footer><div class="wrap"><a href="/#privacy">গোপনীয়তা ও সম্মতি</a></div></footer></body></html>`, { headers });
 }
