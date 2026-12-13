@@ -125,3 +125,23 @@ test("Worker compatibility: reject redirects manually for both server counters a
 });
 
 test("QA beats paid attribution without campaign",()=>{for(const q of ["utm_source=owner_qa","utm_source=facebook&utm_medium=test","utm_source=chatgpt.com&utm_medium=test"])assert.equal(sourceOf(u("/survey?"+q)),"owner_qa")});
+
+for(const [name,headers,token,code,expected] of [
+ ["no opt-in",{},"fake",0,["meta_no_optin"]],
+ ["GPC",{...opt,"Sec-GPC":"1"},"fake",0,[]],
+ ["missing",opt," ",0,["meta_config_missing"]],
+ ["auth",opt,"fake",190,["meta_attempt","meta_auth_error","capi_failed"]],
+ ["permission",opt,"fake",10,["meta_attempt","meta_permission_error","capi_failed"]],
+ ["invalid",opt,"fake",100,["meta_attempt","meta_parameter_error","capi_failed"]],
+ ["accepted",opt,"fake",0,["meta_attempt","capi_ok"]]
+])test("aggregate health "+name,async()=>{
+ const jobs=[],seen=[];let calls=0;
+ const response=await handle(request(payload(),paidPath,headers),{...config,SM_AW02_HEALTH:"true",SM_SURVEY_CAPI_TOKEN:token},async(url,init)=>{
+ if(url.includes("turnstile"))return Response.json({success:true,action:"sm_research",hostname:u().hostname});
+ if(url.includes("graph.facebook.com")){calls++;return code?Response.json({error:{code}},{status:400}):Response.json({events_received:1})}
+ if(url.includes("sm_aw02_entry_v1")){seen.push(JSON.parse(init.body).stage_name);return Response.json(true)}
+ return Response.json({ok:true,duplicate:false})
+ },{waitUntil:p=>jobs.push(p)});
+ await Promise.all(jobs);assert.equal((await response.json()).ok,true);
+ assert.equal(calls,Number(expected.includes("meta_attempt")));assert.deepEqual(seen,expected)
+});

@@ -126,13 +126,26 @@ export async function surveySubmit(req,env,fetcher=fetch,ctx){
  if(!start&&j.ok===true&&j.duplicate===false&&sourceOf(u)==="facebook_paid"&&req.headers.get("Sec-GPC")!=="1"){
  const px=req.headers.get("X-SM-Meta")==="yes"?pixel(env):"";
  const ga=req.headers.get("X-SM-GA")==="yes"?analytics(env):"";
+ // Aggregate operational evidence only. No receipt ID or answers.
+ const audit=stage=>{if(env.SM_AW02_HEALTH==="true"&&ctx?.waitUntil)ctx.waitUntil(serverStage(env,u,stage,fetcher))};
+ if(req.headers.get("X-SM-Meta")!=="yes")audit("meta_no_optin");
+ else if(!px)audit("meta_pixel_disabled");
+ else if(!ctx?.waitUntil||!env.SM_SURVEY_CAPI_TOKEN?.trim()||!/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||""))audit("meta_config_missing");
  if(px||ga){
  const event=crypto.randomUUID();
- if(px&&ctx?.waitUntil&&env.SM_SURVEY_CAPI_TOKEN&&/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||"")){
+ if(px&&ctx?.waitUntil&&env.SM_SURVEY_CAPI_TOKEN?.trim()&&/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||"")){
  const data=[{event_name:"SurveyComplete",event_id:event,event_time:Math.floor(Date.now()/1000),action_source:"website",event_source_url:u.origin+"/survey",user_data:{client_ip_address:ip,client_user_agent:(req.headers.get("User-Agent")||"").slice(0,512)},custom_data:{utm_content:regionOf(u)}}];
  ctx.waitUntil(Promise.resolve().then(async()=>{
+ audit("meta_attempt");
  const sent=await fetcher("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+px+"/events",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data}),signal:AbortSignal.timeout(5000)});
- if(!sent.ok||(await sent.json()).events_received!==1)throw Error()
+ const result=await sent.json();
+ if(!sent.ok||result?.events_received!==1){
+ if(result?.error?.code===190)audit("meta_auth_error");
+ else if(result?.error?.code===10||result?.error?.code===200)audit("meta_permission_error");
+ else if(result?.error?.code===100)audit("meta_parameter_error");
+ else audit("meta_unconfirmed");
+ throw Error()
+ }
  }).then(()=>serverStage(env,u,"capi_ok",fetcher),()=>serverStage(env,u,"capi_failed",fetcher)))}
  return json({ok:true,measure:{event,pixel:px,ga}})}
  }
