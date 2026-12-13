@@ -1,4 +1,6 @@
-import {importLeadAds,readLeadChanges} from "./supabase/functions/sm-live-message-inbox/leadgen.mjs";
+import {pathToFileURL} from "node:url";
+import {resolve} from "node:path";
+const {importLeadAds,readLeadChanges}=await import(pathToFileURL(resolve(process.env.CRM_RC_ROOT || process.cwd(),"supabase/functions/sm-live-message-inbox/leadgen.mjs")));
 import test from "node:test";
 import assert from "node:assert/strict";
 const env=n=>({SM_LIVE_LEADGEN_ENABLED:"true",SM_LIVE_LEADGEN_PAGE_ACCESS_TOKEN:"fixture",SM_LIVE_LEADGEN_GRAPH_VERSION:"v25.0",SM_LIVE_LEADGEN_FORM_ID:"77",SUPABASE_URL:"https://fixture.invalid",SUPABASE_SERVICE_ROLE_KEY:"fixture"})[n];
