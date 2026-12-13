@@ -585,9 +585,30 @@ function renderPaidFunnel(rows){
  lpv.oninput=cost.oninput=calc;calc();panel.append(report)}
  box.append(panel)}
 }
+async function webHealth(at){
+ const box=$("paidFunnel"),card=el("section");card.className="insights-coverage";
+ card.append(el("h3","ওয়েবসাইট · Conversion Health · গত ২৪ ঘণ্টা"));
+ box.append(card);
+ try{
+ const rows=await req("/rest/v1/rpc/sm_meta_health",{},true);
+ if(at!==token||!card.isConnected)return;
+ if(!Array.isArray(rows))throw Error();
+ const scroll=el("div");scroll.style.overflowX="auto";
+ const table=el("table"),head=el("tr");
+ for(const label of ["ইভেন্ট","অনুমোদিত","Pixel কিউ","API গৃহীত","অপেক্ষায়","অনিশ্চিত","ব্যর্থ","কনফিগ নেই","শেষ সফল (ঢাকা)","শেষ সমস্যা"])head.append(el("th",label));
+ table.append(head);
+ for(const r of rows){
+ const tr=el("tr");
+ for(const v of [r.name,r.actions,r.browser_queue,r.accepted,r.pending,r.uncertain,r.failed,r.missing,r.last_ok?new Date(r.last_ok).toLocaleString("bn-BD",{timeZone:"Asia/Dhaka"}):"—",r.last_error||"—"])tr.append(el("td",String(v??"—")));
+ table.append(tr);
+ }
+ scroll.append(table);card.append(rows.length?scroll:el("p","এই সময়ে কোনো অনুমোদিত ইভেন্ট রেকর্ড হয়নি।"));
+ card.append(el("p","শুধু সম্মতিসহ গৃহীত ওয়েব ইভেন্ট। চ্যানেল ক্লিক থেকে ফলো নিশ্চিত হয় না। Pixel কিউ ও API গ্রহণের পর Meta receipt, deduplication, EMQ ও attribution আলাদা যাচাই প্রয়োজন।"));
+ }catch{if(at===token)card.append(el("p","স্বাস্থ্য রিপোর্ট পাওয়া যায়নি। ডেটাবেজ সংস্করণ ও অ্যাডমিন অনুমতি যাচাই করুন।"))}
+}
 async function refreshResearch(){
  if(researchBusy||!token)return;researchBusy=true;const at=token;const b=$("researchRefresh");b.disabled=true;$("researchStatus").textContent="Loading private research report…";
- try{const d=await req("/rest/v1/rpc/sm_research_region_report_v2",{},true);if(at===token){renderResearchReport(d);try{const rows=await req("/rest/v1/rpc/sm_aw02_paid_funnel_v1",{},true);if(at===token)renderPaidFunnel(rows)}catch{if(at===token)$("paidFunnel").textContent="Paid funnel unavailable. Refresh to retry."}}}catch(e){if(at===token){clearResearch();$("researchStatus").textContent="Research report unavailable: "+e.message}}
+ try{const d=await req("/rest/v1/rpc/sm_research_region_report_v2",{},true);if(at===token){renderResearchReport(d);try{const rows=await req("/rest/v1/rpc/sm_aw02_paid_funnel_v1",{},true);if(at===token){renderPaidFunnel(rows);void webHealth(at)}}catch{if(at===token)$("paidFunnel").textContent="Paid funnel unavailable. Refresh to retry."}}}catch(e){if(at===token){clearResearch();$("researchStatus").textContent="Research report unavailable: "+e.message}}
  finally{researchBusy=false;b.disabled=false}
 }
 $("researchRefresh").onclick=refreshResearch;
