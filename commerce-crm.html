@@ -570,6 +570,12 @@ function renderPaidFunnel(rows){
  panel.append(el("p",group.some(r=>Object.keys(r.entry||{}).length)?"নতুন কাউন্টার চালুর পর · পেজ রিকোয়েস্ট "+events("page_request")+" · ট্যাব সেশন (আনুমানিক) "+events("session_view")+" · JS চালু "+events("view")+" · প্রথম নির্বাচন "+events("first_input")+" · হ্যাঁ দিয়ে শুরু "+events("eligible")+" · না দিয়ে শেষ "+events("exit")+" · শুরু রেকর্ডে সমস্যা "+events("start_failed")+" · জমায় সমস্যা "+events("submit_failed")+"। একই ব্যক্তি একাধিকবার পেজ খুলতে পারেন।":"এই অঞ্চলে কোনো কাউন্টার রেকর্ড হয়নি।"));
  panel.append(el("p","প্রশ্নে পৌঁছানো (প্রতি পেজে একবার) · "+Array.from({length:9},(_,i)=>(i+2)+" → "+events("q"+(i+2))).join(" · ")));
  panel.append(el("p","জমার চেষ্টা "+events("attempt")+" · যাচাই ব্যর্থ "+events("invalid")+" · CAPTCHA/অনুমতি সমস্যা "+events("security_failed")+" · ধন্যবাদ "+events("thanks")+" · Pixel কিউ "+events("pixel_queued")+" · CAPI গৃহীত "+events("capi_ok")+" · CAPI ব্যর্থ বা অনিশ্চিত "+events("capi_failed")+" · — তথ্য অনুপস্থিত। Pixel কিউ প্রাপ্তির প্রমাণ নয়।"));
+ const health=el("details");
+ health.append(el("summary","SurveyComplete · Facebook paid · Conversion health"));
+ for(const [stage,label] of Object.entries({pixel_queued:"Pixel কিউ",meta_attempt:"সার্ভার প্রচেষ্টা",capi_ok:"API গৃহীত",capi_failed:"ব্যর্থ বা অনিশ্চিত",meta_no_optin:"সম্মতির সংকেত নেই",meta_pixel_disabled:"Pixel বন্ধ বা ভুল আইডি",meta_config_missing:"সার্ভার সেটিং অসম্পূর্ণ",meta_auth_error:"টোকেন ত্রুটি",meta_permission_error:"অনুমতি ত্রুটি",meta_parameter_error:"প্যারামিটার ত্রুটি",meta_unconfirmed:"অন্যান্য অনিশ্চিত উত্তর"}))
+ health.append(el("p",label+" · "+events(stage)));
+ health.append(el("p","শুধু পেইড জরিপ। — মানে তথ্য নেই। ত্রুটির কারণগুলো ব্যর্থতার অংশ। অপেক্ষমাণ সংখ্যা, সর্বশেষ সময়, বর্তমান টোকেন, Meta receipt, deduplication ও attribution যাচাই হয়নি।"));
+ panel.append(health);
  panel.append(el("p","রেকর্ডকৃত ভিউ থেকে জমা "+pct(done,events("view"))+" · এটি Meta attribution নয়।"));
  if(key!=="unknown"){
  const field=(name,step)=>{const l=el("label",name+" "),i=el("input");i.type="number";i.min="0";i.step=step;i.style.width="100px";i.setAttribute("aria-label",label+" "+name);l.append(i);panel.append(l);return i};
