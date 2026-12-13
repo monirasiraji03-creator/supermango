@@ -1,0 +1,86 @@
+{
+  "dataset": "1118856801196346",
+  "tz": "Asia/Dhaka",
+  "date": "2026-12-14",
+  "source": "QA database + independently matched Events Manager Test Events by ID (manual). No production events.",
+  "events": [
+    {
+      "kind": "PageView",
+      "id": "a61b6052-11dd-4118-9969-a71d6dd4e7c8",
+      "state": "failed",
+      "queued": true,
+      "http": 400,
+      "received": null,
+      "identifier_type": null,
+      "dhaka": "2026-12-14 00:08:13.540656",
+      "browserProcessedDhaka": "00:08:14",
+      "serverProcessedDhaka": null,
+      "deduplication": "unverified"
+    },
+    {
+      "kind": "CompleteRegistration",
+      "id": "c7b9eb9f-4677-4b1f-bcff-d39a6cac8d4d",
+      "state": "accepted",
+      "queued": true,
+      "http": 200,
+      "received": 1,
+      "identifier_type": "qa_registration_hash",
+      "dhaka": "2026-12-14 00:11:33.978795",
+      "browserProcessedDhaka": "00:11:34",
+      "serverProcessedDhaka": "00:11:32",
+      "deduplication": "unverified"
+    },
+    {
+      "kind": "PageView",
+      "id": "218b9617-be5a-49d8-ba47-3d33c8215d28",
+      "state": "accepted",
+      "queued": true,
+      "http": 200,
+      "received": 1,
+      "identifier_type": "fbp",
+      "dhaka": "2026-12-14 00:13:44.528657",
+      "browserProcessedDhaka": "00:13:44",
+      "serverProcessedDhaka": "00:13:44",
+      "deduplication": "unverified"
+    },
+    {
+      "kind": "ViewContent",
+      "id": "b296722b-1276-4c73-b9c0-89877037fb7d",
+      "state": "accepted",
+      "queued": true,
+      "http": 200,
+      "received": 1,
+      "identifier_type": "fbp",
+      "dhaka": "2026-12-14 00:13:44.675678",
+      "browserProcessedDhaka": "00:13:44",
+      "serverProcessedDhaka": "00:13:44",
+      "deduplication": "unverified"
+    },
+    {
+      "kind": "WhatsAppChannelClick",
+      "id": "6cbc9d3c-e2c4-47e1-81f2-cf6bcac68cc9",
+      "state": "accepted",
+      "queued": true,
+      "http": 200,
+      "received": 1,
+      "identifier_type": "fbp",
+      "dhaka": "2026-12-14 00:14:05.993416",
+      "browserProcessedDhaka": "00:14:05",
+      "serverProcessedDhaka": "00:14:05",
+      "deduplication": "unverified"
+    },
+    {
+      "kind": "SurveyComplete",
+      "id": "5bd715cc-e3e2-4f6a-8ecb-f67c6000f5fd",
+      "state": "accepted",
+      "queued": null,
+      "http": 200,
+      "received": 1,
+      "identifier_type": "fbp",
+      "dhaka": "2026-12-14 00:15:25.408774",
+      "browserProcessedDhaka": "00:15:25",
+      "serverProcessedDhaka": "00:15:24",
+      "deduplication": "unverified"
+    }
+  ]
+}
