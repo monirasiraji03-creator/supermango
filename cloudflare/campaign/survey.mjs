@@ -56,10 +56,11 @@ function afterSave(m){
  $("flow").remove();
  const load=src=>{const script=document.createElement("script");script.async=true;script.src=src;document.head.append(script)};
  if(meta){
- const q=window.fbq=function(){q.callMethod?q.callMethod.apply(q,arguments):q.queue.push(arguments)};
+ if(!window.fbq){const q=window.fbq=function(){q.callMethod?q.callMethod.apply(q,arguments):q.queue.push(arguments)};
  window._fbq=q;q.queue=[];q.push=q;q.loaded=true;q.version="2.0";
- q("set","autoConfig",false,meta);q("init",meta);q("trackCustom","SurveyComplete",{utm_content:region},{eventID:m.event});
- load("https://connect.facebook.net/en_US/fbevents.js");countEntry("pixel_queued")}
+ q("set","autoConfig",false,meta);q("init",meta);load("https://connect.facebook.net/en_US/fbevents.js")}
+ else window.fbq("consent","grant");window.fbq("trackCustom","SurveyComplete",{utm_content:region},{eventID:m.event});
+ countEntry("pixel_queued")}
  if(ga){
  window.dataLayer=window.dataLayer||[];function tag(){window.dataLayer.push(arguments)}
  tag("consent","default",{analytics_storage:"granted",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});
