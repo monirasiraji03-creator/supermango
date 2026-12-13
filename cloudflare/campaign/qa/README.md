@@ -29,3 +29,7 @@ Website fd109d2b487c8cdc8ddf6ad6f7360fb5b5b8ab1e এবং CRM e034b3982116850eb
 - SM-04.01 r288 — admin authorization ও fixture state counts পাস। পূর্ণাঙ্গ dashboard যাচাই বাকি।
 - SM-09.02 r57 — নিবন্ধন, duplicate, admin list ও withdrawal পাস। সম্পূর্ণ browser journey বাকি।
 - SM-01.03 r36 — AW02 বন্ধ। suppression পরীক্ষায় গণনা হয়েছে। live SurveyComplete পাঠানো হয়নি।
+
+## ১৩ ডিসেম্বর ২০২৬ — QA Server PageView receipt
+
+মালিকের সরবরাহ করা function response এবং Meta Test Events screenshot মিলেছে: QA Dataset 1118856801196346, event PageView, event ID sm-qa-20261213-transport-pageview-01, HTTP 200, events_received 1, API accepted true, Meta Processed, Received From Server, displayed receipt 11:52:51 PM. এটি একটি fixture; API response-এর ID ও Meta receipt-এর ID মিলেছে, Browser–Server matching বা deduplication এখনও যাচাই হয়নি। QA project fyxbwqpuybhblxdouyxo-এ qa-meta-probe v2, JWT এবং পৃথক QA probe authentication সক্রিয়। Owner status response-এ token present, dataset matches এবং production destination blocked। Secret values সংরক্ষণ করা হয়নি। Production event পাঠানো হয়নি। পরবর্তী ধাপ: বাস্তব browser QA harness এবং নতুন shared event ID-তে Browser–Server pair; explicit dedup evidence এবং বাস্তব end-to-end staging acceptance বাকি। Production database/branch অপরিবর্তিত, Mission Control update deferred per owner staging restriction.
