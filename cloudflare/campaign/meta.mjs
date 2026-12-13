@@ -40,7 +40,7 @@ export async function dispatch(env,event,send=fetch){
  if(!env.SM_SURVEY_CAPI_TOKEN?.trim()||!/^v\d{2}\.0$/.test(env.SM_GRAPH_VERSION))return "config_missing";
  try{
  for(let i=0;i<2;i++){
- const res=await send("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+env.SM_META_PIXEL_ID+"/events",{method:"POST",redirect:"error",signal:AbortSignal.timeout(4000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data:[event]})});
+ const res=await send("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+env.SM_META_PIXEL_ID+"/events",{method:"POST",redirect:"manual",signal:AbortSignal.timeout(4000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data:[event]})});
  const j=await res.json();
  if(res.ok&&j.events_received===1)return "accepted";
  if(res.status===429&&j.error?.is_transient===true&&!j.events_received){
