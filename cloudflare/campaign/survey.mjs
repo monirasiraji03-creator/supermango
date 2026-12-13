@@ -4,7 +4,7 @@ const endpoint="https://zxrysizswqabcuoknxwl.supabase.co/rest/v1/rpc/sm_research
 const publishable="sb_publishable_IebVrXKD6Mmup8Vw5imMHQ_S-qX9GIK";
 const sitekey="0x4AAAAAAGcXo2vlAC4cnxCZ";
 export const surveyReady=(env,u)=>env.SM_RESEARCH_OPEN==="true"&&u.origin===env.SM_CAMPAIGN_CANONICAL_ORIGIN&&/^[0-9a-f]{64}$/.test(env.WORKER_KEY||"")&&typeof env.TURNSTILE_SECRET==="string"&&env.TURNSTILE_SECRET.length>10;
-export const sourceOf=u=>{const s=u.searchParams.get("utm_source"),m=u.searchParams.get("utm_medium"),c=u.searchParams.get("utm_campaign");if(["owner_qa","chatgpt.com"].includes(s)&&m==="test"&&c==="AW02")return "owner_qa";if((s==="facebook"||s==="fb")&&m==="paid_social"&&c==="AW02")return "facebook_paid";if(s==="facebook"||s==="fb")return "facebook_organic";return s?"other":"direct"};
+export const sourceOf=u=>{const s=u.searchParams.get("utm_source"),m=u.searchParams.get("utm_medium"),c=u.searchParams.get("utm_campaign");if(u.searchParams.getAll("utm_source").some(v=>v.toLowerCase()==="owner_qa")||u.searchParams.getAll("utm_medium").some(v=>v.toLowerCase()==="test"))return "owner_qa";if((s==="facebook"||s==="fb")&&m==="paid_social"&&c==="AW02")return "facebook_paid";if(s==="facebook"||s==="fb")return "facebook_organic";return s?"other":"direct"};
 export const regionOf=u=>{const c=u.searchParams.get("utm_content");return ["facebook_paid","owner_qa"].includes(sourceOf(u))&&["dhaka_savar","chattogram_sylhet"].includes(c)?c:"unknown"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const pixel=env=>env.SM_SURVEY_META_OPEN==="true"&&/^\d{6,24}$/.test(env.SM_META_PIXEL_ID||"")?env.SM_META_PIXEL_ID:"";

@@ -123,3 +123,5 @@ test("Worker compatibility: reject redirects manually for both server counters a
  assert.equal((await r.json()).ok,true);
  assert.deepEqual(calls,[["manual","graph"],["manual","capi_failed"]])
 });
+
+test("QA beats paid attribution without campaign",()=>{for(const q of ["utm_source=owner_qa","utm_source=facebook&utm_medium=test","utm_source=chatgpt.com&utm_medium=test"])assert.equal(sourceOf(u("/survey?"+q)),"owner_qa")});
