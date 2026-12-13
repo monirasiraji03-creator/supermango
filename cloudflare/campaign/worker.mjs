@@ -1,3 +1,4 @@
+import {enabled,decorate,receive,client} from "./meta.mjs";
 import {serverStage,sourceOf,surveyReady,surveyPage,surveyScript,surveySubmit,surveyHeaders} from "./survey.mjs";
 import {gaReady,gaMarkup,gaScript} from "./ga4.mjs";
 import {calendarMarkup,profileFields,parsePriority,priorityClient} from "./priority-v3.mjs";
@@ -45,6 +46,21 @@ export async function handle(req,env,fetcher=fetch,ctx){
  const u=new URL(req.url);
  if(!allowedHosts(env).includes(u.hostname))return new Response("Not found",{status:404});
  const canonical=canonicalOrigin(env);
+ const meta=enabled(req,env,canonical);
+ if(meta&&u.pathname==="/web-meta.js"&&req.method==="GET")return new Response(client,{headers:{"Content-Type":"application/javascript","Cache-Control":"no-store"}});
+ if(meta&&u.pathname==="/web-meta"){
+ const step=async(eid,kind,step)=>{
+ try{
+ const r=await fetcher(endpoint.replace("sm_campaign_capture_v20","sm_meta_step"),{method:"POST",redirect:"error",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,eid,kind,step}),signal:AbortSignal.timeout(3000)});
+ return r.ok&&await r.json()===true;
+ }catch{return false}
+ };
+ return receive(req,env,ctx,step);
+ }
+ const wrap=async(r,path,registration=false)=>{
+ if(!meta)return r;
+ try{return await decorate(r.clone(),env,path,registration)}catch{return r}
+ };
  if(req.method==="GET"&&canonical===u.origin&&u.pathname==="/"+indexNowKey+".txt"){
   return new Response(indexNowKey,{headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"public, max-age=300","X-Robots-Tag":"noindex"}});
  }
@@ -64,18 +80,18 @@ export async function handle(req,env,fetcher=fetch,ctx){
   const response=blogPage(path,canonical,ready(env),blogHeaders,esc,env.SM_WHATSAPP_CHANNEL_URL,(clickReady(env,u)?channelConsent(false):"")+(ga?gaMarkup(env,"bn",path):""));
   if(response){
    if(path!==u.pathname)return Response.redirect(new URL(path+u.search,u.origin),308);
-   return req.method==="HEAD"?new Response(null,{headers:response.headers}):response;
+   return req.method==="HEAD"?new Response(null,{headers:response.headers}):wrap(response,path);
   }
  }
  if(req.method==="GET"&&u.pathname.startsWith("/assets/"))return env.ASSETS.fetch(req);
  if(req.method==="GET"&&u.pathname==="/survey"){
  const page=surveyPage(env,u);
  if(page.ok&&ctx?.waitUntil&&sourceOf(u)==="facebook_paid"&&req.headers.get("Sec-GPC")!=="1")ctx.waitUntil(serverStage(env,u,"page_request",fetcher));
- return page;
+ return wrap(page,"/survey");
  }
  if(req.method==="GET"&&u.pathname==="/survey.js"&&surveyReady(env,u))return new Response(surveyScript,{headers:{...surveyHeaders,"Content-Type":"application/javascript; charset=utf-8"}});
  if(u.pathname==="/survey/entry"||u.pathname==="/survey/submit"||u.pathname==="/survey/start")return surveySubmit(req,env,fetcher,ctx);
- if(req.method==="GET"&&u.pathname==="/")return page(env,u);
+ if(req.method==="GET"&&u.pathname==="/")return wrap(page(env,u),"/");
  if(u.pathname==="/channel-click")return channelClick(req,env,["/",...blogPaths],fetcher);
  if(req.method==="GET"&&u.pathname==="/channel-click.js"&&clickReady(env,u))return new Response(channelScript,{headers:{"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  if(u.pathname==="/measure")return measure(req,env,fetcher);
@@ -105,7 +121,8 @@ export async function handle(req,env,fetcher=fetch,ctx){
   const r=await fetcher(endpoint,{method:"POST",headers:{"apikey":key,"Content-Type":"application/json"},body:JSON.stringify({worker_key:env.WORKER_KEY,op:join?"join":"withdraw",payload}),signal:AbortSignal.timeout(8000)});
   if(!r.ok)return fail(tr("সেবা সাময়িকভাবে বন্ধ।","Service temporarily unavailable."),503);
   const result=await r.json();if(result?.ok!==true)return fail(tr("এখন আর অনুরোধ নেওয়া যাচ্ছে না। পরে চেষ্টা করুন।","Request limit reached. Try again later."),429);
-  return page(env,u,{language:lang,notice:join?tr("আপনার অনুরোধ গ্রহণ করা হয়েছে। আগে নিবন্ধন করে থাকলে আগের রসিদ রাখুন।","Your request was received. If you already registered, keep your original receipt."):tr("সম্মতি প্রত্যাহারের অনুরোধ গ্রহণ করা হয়েছে।","Your withdrawal request was received."),receipt:join&&result.new_registration===true?receipt:""});
+  const confirmation=page(env,u,{language:lang,notice:join?tr("আপনার অনুরোধ গ্রহণ করা হয়েছে। আগে নিবন্ধন করে থাকলে আগের রসিদ রাখুন।","Your request was received. If you already registered, keep your original receipt."):tr("সম্মতি প্রত্যাহারের অনুরোধ গ্রহণ করা হয়েছে।","Your withdrawal request was received."),receipt:join&&result.new_registration===true?receipt:""});
+  return join&&result.new_registration===true&&p.get("meta_join")==="yes"?wrap(confirmation,"/",true):confirmation;
  }catch{return fail(tr("সেবা সাময়িকভাবে বন্ধ।","Service temporarily unavailable."),503)}
 }
 export default {fetch(req,env,ctx){return handle(req,env,fetch,ctx)}};
