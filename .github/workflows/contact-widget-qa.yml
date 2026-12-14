@@ -1,0 +1,57 @@
+name: Contact widget browser regression
+on:
+  push:
+    branches: [qa/contact-widget-20261214]
+    paths: [.github/workflows/contact-widget-qa.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 68d0da0c4d7310fa95c83ec8665419597cab9f22
+          persist-credentials: false
+      - working-directory: cloudflare/campaign
+        run: |
+          node --test *.test.mjs
+          python -m pip install --quiet playwright==1.55.0
+          node --input-type=module <<'JS'
+          import {handle} from './worker.mjs'
+          import {writeFileSync} from 'node:fs'
+          for(let lang of ['bn','en'])for(let phone of ['8801700000000','']) {
+          const r=await handle(new Request('https://sample.invalid/?lang='+lang),{SM_CAMPAIGN_ALLOWED_HOSTS:'sample.invalid',SM_CAMPAIGN_CANONICAL_ORIGIN:'https://sample.invalid',SM_CUSTOMER_WHATSAPP:phone})
+          writeFileSync(lang+(phone?'yes':'no')+'.html',await r.text())
+          }
+          JS
+          python <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          with sync_playwright() as p:
+           b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+           page=b.new_page(reduced_motion='reduce')
+           page.route('**/*',lambda r:r.abort())
+           for size in [(320,568),(390,844),(768,1024),(1440,900)]:
+            page.set_viewport_size(dict(zip(['width','height'],size)))
+            for file in [Path(l+p+'.html') for l in ['bn','en'] for p in ['yes','no']]:
+             page.set_content(file.read_text())
+             widget=page.locator('.sm-help')
+             summary=widget.locator('summary')
+             links=widget.locator('a')
+             assert links.count()==(2 if 'yes' in file.name else 1)
+             assert not links.first.is_visible()
+             summary.press('Enter')
+             assert links.last.is_visible()
+             boxes=[e.bounding_box() for e in [*links.all(),summary]]
+             print(size,file.name,boxes if file.name=='bnyes.html' else 'ok')
+             assert all(e['width']>=44 and e['height']>=44 and e['x']>=0 and e['y']>=0 and e['x']+e['width']<=size[0] and e['y']+e['height']<=size[1] for e in boxes)
+             assert all(a['y']+a['height']<=c['y'] for a,c in zip(boxes,boxes[1:]))
+             assert links.last.get_attribute('href')=='https://m.me/supermangoo'
+             if links.count()==2: assert links.first.get_attribute('href')=='https://wa.me/8801700000000'
+             if file.name=='bnyes.html': page.screenshot(path=str(size[0])+'.png',clip={'x':size[0]-110,'y':size[1]-240,'width':110,'height':240})
+             summary.click(timeout=2000)
+             assert not links.last.is_visible()
+           b.close()
+          PY
