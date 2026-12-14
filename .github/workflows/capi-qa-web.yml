@@ -36,6 +36,6 @@ jobs:
             esac
           }
           check_access
-          node -e 'const fs=require("fs"), c=require("./wrangler.json"); if(c.name!=="super-mango-capi-web-qa"||c.routes||c.route)throw Error("unsafe target");c.workers_dev=true;fs.writeFileSync("wrangler.json",JSON.stringify(c))'
+          node -e 'const fs=require("fs"), c=require("./wrangler.json"); if(c.name!=="super-mango-capi-web-qa"||c.routes||c.route)throw Error("unsafe target");c.workers_dev=true;c.vars={"SM_CAMPAIGN_ALLOWED_HOSTS":"super-mango-capi-web-qa.minhazsiraji.workers.dev","SM_CAMPAIGN_CANONICAL_ORIGIN":"https://super-mango-capi-web-qa.minhazsiraji.workers.dev","SM_META_PIXEL_ID":"1118856801196346","SM_META_DATASET_PIN":"1118856801196346","SM_GRAPH_VERSION":"v27.0","SM_WEB_META_OPEN":"false","SM_SURVEY_META_OPEN":"false","SM_AW02_HEALTH":"false","SM_WHATSAPP_CHANNEL_URL":"https://whatsapp.com/channel/0029Vb9x8RtCRs1eGPMwvf2m"};fs.writeFileSync("wrangler.json",JSON.stringify(c))'
           npx --yes wrangler@4 deploy --config wrangler.json --name super-mango-capi-web-qa
           check_access
