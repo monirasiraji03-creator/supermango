@@ -4,9 +4,22 @@ async function sign(env,value){
  const key=await crypto.subtle.importKey("raw",enc.encode(env.WORKER_KEY),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode("web-meta-v1:"+value))),n=>n.toString(16).padStart(2,"0")).join("");
 }
+export const validPixel=env=>typeof env.SM_META_PIXEL_ID==="string"&&/^[1-9]\d{5,23}$/.test(env.SM_META_PIXEL_ID)&&env.SM_META_DATASET_PIN===env.SM_META_PIXEL_ID;
+export function matchData(req){
+ const ua=(req.headers.get("user-agent")||"").trim().slice(0,512);
+ if(!ua||req.headers.get("Sec-GPC")==="1"||req.headers.get("X-SM-Meta")!=="yes")return null;
+ const ip=req.headers.get("CF-Connecting-IP")||"";
+ const data={client_user_agent:ua};
+ const parts=ip.split(".");
+ if(parts.length===4&&parts.every(v=>/^(0|[1-9]\d{0,2})$/.test(v)&&Number(v)<256)&&ip!=="0.0.0.0")data.client_ip_address=ip;
+ else if(ip.includes(":")&&/^[a-f0-9:]+$/i.test(ip)&&ip!=="::"){try{new URL("https://["+ip+"]");data.client_ip_address=ip}catch{}}
+ const cookies=(req.headers.get("cookie")||"").split(";").map(v=>v.trim()).filter(v=>v.startsWith("_fbp="));
+ if(cookies.length===1&&/^_fbp=fb\.\d{1,3}\.\d{13}\.\d{1,24}$/.test(cookies[0]))data.fbp=cookies[0].slice(5);
+ return data.fbp||data.client_ip_address?data:null;
+}
 export function enabled(req,env,origin){
  const u=new URL(req.url);
- return env.SM_WEB_META_OPEN==="true"&&origin===u.origin&&/^[0-9a-f]{64}$/.test(env.WORKER_KEY)&&/^\d{6,24}$/.test(env.SM_META_PIXEL_ID)&&req.headers.get("Sec-GPC")!=="1"&&!u.searchParams.getAll("utm_source").some(x=>x.toLowerCase()==="owner_qa")&&!u.searchParams.getAll("utm_medium").some(x=>x.toLowerCase()==="test");
+ return env.SM_WEB_META_OPEN==="true"&&origin===u.origin&&/^[0-9a-f]{64}$/.test(env.WORKER_KEY)&&validPixel(env)&&req.headers.get("Sec-GPC")!=="1"&&!u.searchParams.getAll("utm_source").some(x=>x.toLowerCase()==="owner_qa")&&!u.searchParams.getAll("utm_medium").some(x=>x.toLowerCase()==="test");
 }
 export async function decorate(response,env,path,registration=false){
  if(!response.ok)return response;
@@ -31,17 +44,24 @@ export async function receive(req,env,ctx,step){
  if(req.method!=="POST"||req.headers.get("Origin")!==origin||req.headers.get("X-SM-Meta")!=="yes"||req.headers.get("Sec-GPC")==="1"||!(Number(req.headers.get("Content-Length"))>0&&Number(req.headers.get("Content-Length"))<700)||!ctx?.waitUntil)return reject();
  const raw=await req.text(),parts=raw.split("|"),[name,id,time,path,mac,action]=parts;
  if(parts.length!==6||!["claim","queued"].includes(action)||Date.now()-Number(time)>1800000||Number(time)>Date.now()||mac!==await sign(env,parts.slice(0,4).join("|")))return reject();
- const ip=req.headers.get("CF-Connecting-IP"),ua=req.headers.get("User-Agent");
- if(!ip||!ua||!await step(id,name,action))return reject();
- if(action==="claim")ctx.waitUntil(dispatch(env,{event_id:id,event_name:name,event_time:Math.floor(Date.now()/1000),event_source_url:origin+path,action_source:"website",user_data:{client_ip_address:ip,client_user_agent:ua.slice(0,512)}}).then(state=>step(id,name,state)).catch(()=>{}));
+ const user_data=matchData(req);
+ if(!await step(id,name,action))return reject();
+ if(action==="claim"&&!user_data){ctx.waitUntil(step(id,name,"no_match"));return new Response(null,{status:204})}
+ if(action==="claim")ctx.waitUntil(dispatch(env,{event_id:id,event_name:name,event_time:Math.floor(Date.now()/1000),event_source_url:origin+path,action_source:"website",user_data},fetch,stage=>step(id,name,stage)).then(state=>step(id,name,state)).catch(()=>{}));
  return new Response(null,{status:204});
 }
-export async function dispatch(env,event,send=fetch){
- if(!env.SM_SURVEY_CAPI_TOKEN?.trim()||!/^v\d{2}\.0$/.test(env.SM_GRAPH_VERSION))return "config_missing";
+export async function dispatch(env,event,send=fetch,record=async()=>true){
+ if(!validPixel(env)||!env.SM_SURVEY_CAPI_TOKEN?.trim()||!/^v\d{2}\.0$/.test(env.SM_GRAPH_VERSION))return "config_missing";
  try{
  for(let i=0;i<2;i++){
- const res=await send("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+env.SM_META_PIXEL_ID+"/events",{method:"POST",redirect:"error",signal:AbortSignal.timeout(4000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data:[event]})});
- const j=await res.json();
+ if(!await record(i?"retry":"attempt"))return "unconfirmed";
+ const res=await send("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+env.SM_META_PIXEL_ID+"/events",{method:"POST",redirect:"manual",signal:AbortSignal.timeout(4000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data:[event]})});
+ const j=await res.json().catch(()=>null);
+ if(!res.ok||j?.events_received!==1){
+ const number=n=>Number.isSafeInteger(n)&&n>0&&n<=2147483647?n:0;
+ await record(["provider",number(res.status),number(j?.error?.code),number(j?.error?.error_subcode)].join(":"));
+ }
+ if(!j)return "unconfirmed";
  if(res.ok&&j.events_received===1)return "accepted";
  if(res.status===429&&j.error?.is_transient===true&&!j.events_received){
  if(i||res.headers.has("retry-after"))return "rate_limit";
@@ -59,18 +79,24 @@ export const client=String.raw`(()=>{
  if(url.hash&&!/^#(priority|calendar|faq|contact)$/.test(url.hash))return;
  const opt=document.getElementById("sm-web-opt"),seen=new Set();
  const allowed=()=>navigator.globalPrivacyControl!==true&&(opt?opt.checked:!!events.CompleteRegistration);
+ let ready=null;
  async function emit(name){
  if(!allowed()||!events[name]||seen.has(name))return;
  seen.add(name);
  const post=action=>fetch("/web-meta",{method:"POST",headers:{"X-SM-Meta":"yes"},body:events[name]+"|"+action,keepalive:true,redirect:"error"});
  try{
- if(!(await post("claim")).ok||!allowed())return;
+
  if(!window.fbq){
  const q=window.fbq=function(){q.callMethod?q.callMethod.apply(q,arguments):q.queue.push(arguments)};
  window._fbq=q;q.queue=[];q.push=q;q.loaded=true;q.version="2.0";
  q("set","autoConfig",false,pixel);q("init",pixel);
- const script=document.createElement("script");script.async=true;script.src="https://connect.facebook.net/en_US/fbevents.js";document.head.append(script);
+ const script=document.createElement("script");script.async=true;script.src="https://connect.facebook.net/en_US/fbevents.js";
+ if(typeof setTimeout==="function")ready=new Promise(resolve=>{script.onload=script.onerror=resolve;setTimeout(resolve,650)});
+ try{document.head.append(script)}catch{ready=null}
+ 
  }
+ if(ready&&name!=="WhatsAppChannelClick")await ready;
+ if(!allowed()||!(await post("claim")).ok||!allowed())return;
  window.fbq(name==="WhatsAppChannelClick"?"trackCustom":"track",name,{},{eventID:events[name].split("|")[1]});
  await post("queued");
  }catch{}
