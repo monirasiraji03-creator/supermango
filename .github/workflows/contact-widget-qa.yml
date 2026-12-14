@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 15f66e97791819d5bb73b2b315ed00a8e997855e
+          ref: 68d0da0c4d7310fa95c83ec8665419597cab9f22
           persist-credentials: false
       - working-directory: cloudflare/campaign
         run: |
@@ -21,9 +21,7 @@ jobs:
           node --input-type=module <<'JS'
           import {handle} from './worker.mjs'
           import {writeFileSync} from 'node:fs'
-          import {readFileSync} from 'node:fs'
-          const phoneCfg=JSON.parse(readFileSync('wrangler.jsonc','utf8').replace(/^\s*\/\/.*$/gm,'')).vars.SM_CUSTOMER_WHATSAPP
-          for(let lang of ['bn','en'])for(let phone of [phoneCfg,'']) {
+          for(let lang of ['bn','en'])for(let phone of ['8801700000000','']) {
           const r=await handle(new Request('https://sample.invalid/?lang='+lang),{SM_CAMPAIGN_ALLOWED_HOSTS:'sample.invalid',SM_CAMPAIGN_CANONICAL_ORIGIN:'https://sample.invalid',SM_CUSTOMER_WHATSAPP:phone})
           writeFileSync(lang+(phone?'yes':'no')+'.html',await r.text())
           }
@@ -51,7 +49,7 @@ jobs:
              assert all(e['width']>=44 and e['height']>=44 and e['x']>=0 and e['y']>=0 and e['x']+e['width']<=size[0] and e['y']+e['height']<=size[1] for e in boxes)
              assert all(a['y']+a['height']<=c['y'] for a,c in zip(boxes,boxes[1:]))
              assert links.last.get_attribute('href')=='https://m.me/supermangoo'
-             if links.count()==2: assert links.first.get_attribute('href')=='https://wa.me/8801636057402'
+             if links.count()==2: assert links.first.get_attribute('href')=='https://wa.me/8801700000000'
              if file.name=='bnyes.html': page.screenshot(path=str(size[0])+'.png',clip={'x':size[0]-110,'y':size[1]-240,'width':110,'height':240})
              summary.click(timeout=2000)
              assert not links.last.is_visible()
