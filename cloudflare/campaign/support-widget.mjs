@@ -17,17 +17,24 @@ export const supportStyles=`
 .sm-help .sm-close,.sm-help[open] .sm-chat{display:none}.sm-help[open] .sm-close{display:block}
 .sm-help-panel{position:absolute;right:0;bottom:calc(100% + 9px);display:flex;flex-direction:column;align-items:center;gap:9px;margin:0;padding:0;border:0;background:none;box-shadow:none}
 .sm-help:not([open]) .sm-help-panel{display:none}
-.sm-help .sm-help-panel a.whatsapp{background:#25d366;animation:sm-contact-pulse 2.8s ease-out infinite}
-.sm-help .sm-help-panel a.messenger{background:linear-gradient(150deg,#ff695d 4%,#d331b3 38%,#8a35f1 67%,#147bff 100%);animation:sm-contact-pulse 2.8s 1.4s ease-out infinite}
-@keyframes sm-contact-pulse{0%,100%{box-shadow:0 3px 12px #0003,0 0 0 0 #40ca9855}45%{box-shadow:0 3px 12px #0003,0 0 0 6px #40ca9800}}
+.sm-help .sm-help-panel a{position:relative;overflow:visible}
+.sm-help .sm-help-panel a.whatsapp{background:#25d366;--signal:#08b958;--halo:#43ff9f}
+.sm-help .sm-help-panel a.messenger{background:linear-gradient(150deg,#ff695d 4%,#d331b3 38%,#8a35f1 67%,#147bff 100%);--signal:#9851ff;--halo:#ff8bfa;--offset:-1.25s}
+@media(prefers-reduced-motion:no-preference){
+.sm-help[open] .sm-help-panel a::before,.sm-help[open] .sm-help-panel a::after{content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none}
+.sm-help[open] .sm-help-panel a::before{border:1.5px solid var(--signal);box-shadow:0 0 6px var(--halo);animation:sm-wave 2.5s ease-out var(--offset,0s) infinite}
+.sm-help[open] .sm-help-panel a::after{border:2px solid transparent;border-top-color:#fff;border-right-color:var(--halo);filter:drop-shadow(0 0 3px var(--signal));animation:sm-orbit 2.5s linear var(--offset,0s) infinite}
+@keyframes sm-orbit{to{transform:rotate(1turn)}}
+@keyframes sm-wave{0%{opacity:0;transform:scale(.95)}14%{opacity:.85}72%,100%{opacity:0;transform:scale(1.2)}}
+}
 @media(max-width:760px){.sm-help[data-dock="true"]{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
-@media(prefers-reduced-motion:reduce){.sm-help .sm-help-panel a{animation:none!important}}
+
 `;
 export function renderSupport({lang="bn",dock=false,whatsapp=""}={}){
  const en=lang==="en",tr=(bn,english)=>en?english:bn;
  const wa=cleanPhone(whatsapp);
  const link=(href,type,label)=>'<a class="'+type+'" href="'+href+'" aria-label="'+label+'" title="'+label+'" target="_blank" rel="noopener noreferrer">'+icon(type)+'</a>';
- return '<details class="sm-help" data-dock="'+dock+'"><summary aria-label="'+tr("যোগাযোগের অপশন খুলুন বা বন্ধ করুন","Open or close contact options")+'"><span class="sm-chat">'+icon("chat")+'</span><span class="sm-close">'+icon("close")+'</span></summary><div class="sm-help-panel">'+
+ return '<details class="sm-help" data-dock="'+dock+'" open><summary aria-label="'+tr("যোগাযোগের অপশন খুলুন বা বন্ধ করুন","Open or close contact options")+'"><span class="sm-chat">'+icon("chat")+'</span><span class="sm-close">'+icon("close")+'</span></summary><div class="sm-help-panel">'+
  (wa?link("https://wa.me/"+wa,"whatsapp","WhatsApp"):"")+
  link("https://m.me/supermangoo","messenger","Messenger")+
  '</div></details>';
