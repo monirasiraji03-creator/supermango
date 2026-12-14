@@ -21,6 +21,37 @@ jobs:
         run: |
           node --test health.test.cjs
           node capi-qa.mjs
+          node <<'NODE'
+          const fs=require('node:fs'),vm=require('node:vm');
+          const dir='cloudflare/crm/capi-qa/public/';
+          const page=fs.readFileSync(dir+'commerce-crm.html','utf8');
+          const script=page.split('<script>')[1].split('</script>')[0];
+          const auth=script.slice(script.indexOf('const HOST='),script.indexOf('async function req('));
+          const request=script.match(/async function req\(path,body,auth=false\).*?\n/)[0];
+          const health=script.slice(script.indexOf('async function webHealth'),script.indexOf('async function refreshResearch'));
+          if(!auth.includes('fyxbwqpuybhblxdouyxo.supabase.co')||!health.includes('sm_meta_health')||page.includes('zxrysizswqabcuoknxwl'))throw Error('QA isolation');
+          const js='"use strict";'+auth+request+health+`
+          const login=$('login'),refresh=$('refresh'),out=$('out'),box=$('paidFunnel');
+          async function render(){box.replaceChildren();await webHealth(token)}
+          login.onsubmit=async e=>{
+           e.preventDefault();
+           if(busy)return;
+           busy=true;
+           try{
+             const r=await req('/auth/v1/token?grant_type=password',{email:$('email').value,password:$('password').value});
+             if(!r.access_token)throw Error();
+             token=r.access_token;
+             login.hidden=true;refresh.hidden=out.hidden=false;
+             await render()
+           }catch{box.textContent='লগইন করা যায়নি।'}
+           finally{$('password').value='';busy=false}
+          };
+          refresh.onclick=render;
+          out.onclick=async()=>{try{await req('/auth/v1/logout',{},true)}finally{token='';location.reload()}};
+          `;
+          new vm.Script(js);
+          fs.writeFileSync(dir+'health.html',`<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Super Mango · QA Conversion Health</title><style>body{font:16px/1.6 system-ui;color:#361635;max-width:1280px;margin:5vh auto;padding:16px}input,button,td,th{padding:10px;border:1px solid #dbcdda;border-radius:5px;font:inherit}button,th{background:#451941;color:white;cursor:pointer}table{white-space:nowrap}label{display:block;margin:12px 0}input{display:block;width:min(90%,340px)}</style><h1>Super Mango · QA</h1><form id="login"><label>ইমেইল<input required type="email" autocomplete="username" id="email"></label><label>পাসওয়ার্ড<input required type="password" autocomplete="current-password" id="password"></label><button>প্রবেশ করুন</button></form><button hidden id="refresh">হালনাগাদ</button> <button hidden id="out">লগআউট</button><main id="paidFunnel"></main><script>${js}</script></html>`);
+          NODE
       - name: Deploy only behind existing owner Access
         working-directory: cloudflare/crm/capi-qa
         env:
