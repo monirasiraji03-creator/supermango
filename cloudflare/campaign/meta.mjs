@@ -5,7 +5,7 @@ async function sign(env,value){
  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode("web-meta-v1:"+value))),n=>n.toString(16).padStart(2,"0")).join("");
 }
 export const validPixel=env=>typeof env.SM_META_PIXEL_ID==="string"&&/^[1-9]\d{5,23}$/.test(env.SM_META_PIXEL_ID)&&env.SM_META_DATASET_PIN===env.SM_META_PIXEL_ID;
-export function matchData(req){
+export function matchData(req,allowClickCookie=false){
  const ua=(req.headers.get("user-agent")||"").trim().slice(0,512);
  if(!ua||req.headers.get("Sec-GPC")==="1"||req.headers.get("X-SM-Meta")!=="yes")return null;
  const ip=req.headers.get("CF-Connecting-IP")||"";
@@ -15,6 +15,15 @@ export function matchData(req){
  else if(ip.includes(":")&&/^[a-f0-9:]+$/i.test(ip)&&ip!=="::"){try{new URL("https://["+ip+"]");data.client_ip_address=ip}catch{}}
  const cookies=(req.headers.get("cookie")||"").split(";").map(v=>v.trim()).filter(v=>v.startsWith("_fbp="));
  if(cookies.length===1&&/^_fbp=fb\.\d{1,3}\.\d{13}\.\d{1,24}$/.test(cookies[0]))data.fbp=cookies[0].slice(5);
+ // Existing cookie only. Never derive a click identifier from a URL or use it as the sole match.
+ if(allowClickCookie===true&&(data.fbp||data.client_ip_address)){
+  const clicks=(req.headers.get("cookie")||"").split(";").map(v=>v.trim()).filter(v=>v.startsWith("_fbc="));
+  const found=clicks.length===1&&/^_fbc=(fb\.\d{1,3}\.(\d{13})\.[A-Za-z0-9_-]{16,500})$/.exec(clicks[0]);
+  if(found){
+   const age=Date.now()-Number(found[2]);
+   if(age>=0&&age<90*86400000)data.fbc=found[1];
+  }
+ }
  return data.fbp||data.client_ip_address?data:null;
 }
 export function enabled(req,env,origin){
@@ -32,9 +41,10 @@ export async function decorate(response,env,path,registration=false){
  h.set("Cache-Control","private, no-store");h.delete("Content-Length");
  const policy=h.get("Content-Security-Policy");
  if(!policy.includes("https://connect.facebook.net"))h.set("Content-Security-Policy",policy.replace("script-src 'self'","script-src 'self' https://connect.facebook.net").replace("img-src 'self'","img-src 'self' https://www.facebook.com").replace("connect-src 'self'","connect-src 'self' https://www.facebook.com https://connect.facebook.net"));
- const label='Meta-কে এই পেজের ভিউ, কনটেন্ট দেখা ও চ্যানেল ক্লিকের তথ্য, IP ও ব্রাউজার তথ্য পাঠানো এবং কুকি ব্যবহারে সম্মতি (ঐচ্ছিক)';
+ const clickNotice=env.SM_WEB_FBC_OPEN==="true"?" (কুকিতে থাকা Facebook ক্লিক আইডিসহ)":"";
+ const label='Meta-কে এই পেজের ভিউ, কনটেন্ট দেখা ও চ্যানেল ক্লিকের তথ্য, IP ও ব্রাউজার তথ্য পাঠানো এবং কুকি ব্যবহারে সম্মতি (ঐচ্ছিক)'+clickNotice;
  let html=await response.text();
- if(!registration)html=html.replace('<form method="post" action="/join">','$&<label><input type="checkbox" name="meta_join" value="yes">নতুন নিবন্ধনের তথ্য, IP ও ব্রাউজার তথ্য Meta-কে পাঠানো ও কুকি ব্যবহারে সম্মতি (ঐচ্ছিক)</label>');
+ if(!registration)html=html.replace('<form method="post" action="/join">','$&<label><input type="checkbox" name="meta_join" value="yes">নতুন নিবন্ধনের তথ্য, IP ও ব্রাউজার তথ্য Meta-কে পাঠানো ও কুকি ব্যবহারে সম্মতি (ঐচ্ছিক)'+clickNotice+'</label>');
  const controls=registration?'':'<label><input type="checkbox" id="sm-web-opt">'+label+'</label>';
  return new Response(html.replace('</body>',controls+'<script defer src="/web-meta.js" data-events="'+encodeURIComponent(JSON.stringify(tickets))+'" data-pixel="'+env.SM_META_PIXEL_ID+'"></script></body>'),{headers:h});
 }
@@ -44,7 +54,7 @@ export async function receive(req,env,ctx,step){
  if(req.method!=="POST"||req.headers.get("Origin")!==origin||req.headers.get("X-SM-Meta")!=="yes"||req.headers.get("Sec-GPC")==="1"||!(Number(req.headers.get("Content-Length"))>0&&Number(req.headers.get("Content-Length"))<700)||!ctx?.waitUntil)return reject();
  const raw=await req.text(),parts=raw.split("|"),[name,id,time,path,mac,action]=parts;
  if(parts.length!==6||!["claim","queued"].includes(action)||Date.now()-Number(time)>1800000||Number(time)>Date.now()||mac!==await sign(env,parts.slice(0,4).join("|")))return reject();
- const user_data=matchData(req);
+ const user_data=matchData(req,env.SM_WEB_FBC_OPEN==="true");
  if(!await step(id,name,action))return reject();
  if(action==="queued"&&!user_data){ctx.waitUntil(step(id,name,"no_match"));return new Response(null,{status:204})}
  if(action==="queued")ctx.waitUntil(dispatch(env,{event_id:id,event_name:name,event_time:Math.floor(Date.now()/1000),event_source_url:origin+path,action_source:"website",user_data},fetch,stage=>step(id,name,stage)).then(state=>step(id,name,state)).catch(()=>{}));
