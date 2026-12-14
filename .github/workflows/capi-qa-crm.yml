@@ -1,0 +1,31 @@
+name: Isolated CAPI QA crm
+on:
+  push:
+    branches: ['qa/capi-crm-isolated-20261214']
+    paths: ['.github/workflows/capi-qa-crm.yml']
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.repository == 'monirasiraji03-creator/supermango' && github.ref == 'refs/heads/qa/capi-crm-isolated-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2e244ed833b966548c372f5ad99cbab4f936db34
+          persist-credentials: false
+      - name: Check and isolate
+        env:
+          QA_PUBLISHABLE_KEY: ${{ vars.SM_CAPI_QA_PUBLISHABLE_KEY }}
+        run: |
+          node --test health.test.cjs
+          node capi-qa.mjs
+      - name: Deploy QA without routes
+        working-directory: cloudflare/crm/capi-qa
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_WEBSITE_STAGING_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CRM_STAGING_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          npx --yes wrangler@4 deploy --config wrangler.json --name super-mango-capi-crm-qa
