@@ -6,7 +6,7 @@ const shapes={
  whatsapp:'<path d="M7.1 3.6c-.5-.4-1.4-.4-1.9.2-1.1 1.1-1.9 2.6-1.5 4.4.9 5.6 6.3 11 11.9 11.9 1.7.3 3.3-.4 4.4-1.5.6-.6.6-1.5.1-1.9l-3.7-2.5c-.5-.3-1.1-.2-1.5.2l-1.4 1.5c-2.5-1-4.9-3.4-5.9-5.9l1.5-1.4c.4-.4.5-1 .2-1.5Z" fill="white"/>'
 };
 const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+shapes[n]+'</svg>';
-const cleanPhone=x=>typeof x==="string"&&/^8801[3-9][0-9]{8}$/.test(x)?x:"";
+const cleanPhone=x=>typeof x==="string"&&/^(?:8801[3-9][0-9]{8}|1555[2-9][0-9]{6})$/.test(x)?x:"";
 export const supportStyles=`
 .sm-help{position:fixed;right:clamp(12px,2vw,24px);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:1100;margin:0;padding:0;border:0;background:none;box-shadow:none;line-height:1}
 .sm-help summary,.sm-help .sm-help-panel a{display:grid;place-items:center;width:48px;height:48px;min-height:48px;padding:0;border:0;border-radius:50%;color:#fff;text-decoration:none;box-shadow:0 3px 12px #0003;cursor:pointer;flex:none}
