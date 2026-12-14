@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b871b44aa6d19553e3d01472bdfa981ac8315f3e
+          ref: 09111a5605b253ddd13147db39847065fc0813dd
           persist-credentials: false
       - working-directory: cloudflare/campaign
         run: |
@@ -43,7 +43,17 @@ jobs:
              summary=widget.locator('summary')
              links=widget.locator('a')
              assert links.count()==(2 if 'yes' in file.name else 1)
-             assert not links.first.is_visible()
+             assert links.first.is_visible() and widget.locator('.sm-close').is_visible()
+             for link in links.all():
+              assert link.evaluate("e=>getComputedStyle(e,'::after').animationName")=='none'
+             page.emulate_media(reduced_motion='no-preference')
+             for link in links.all():
+              assert link.evaluate("e=>getComputedStyle(e,'::after').animationName")=='sm-orbit'
+              assert link.evaluate("e=>getComputedStyle(e,'::before').animationName")=='sm-wave'
+              assert link.evaluate("e=>getComputedStyle(e,'::after').pointerEvents")=='none'
+             summary.click(timeout=2000)
+             assert not links.first.is_visible() and widget.locator('.sm-chat').is_visible()
+             page.emulate_media(reduced_motion='reduce')
              summary.press('Enter')
              assert links.last.is_visible()
              boxes=[e.bounding_box() for e in [*links.all(),summary]]
