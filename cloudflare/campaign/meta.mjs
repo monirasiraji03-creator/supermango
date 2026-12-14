@@ -46,8 +46,8 @@ export async function receive(req,env,ctx,step){
  if(parts.length!==6||!["claim","queued"].includes(action)||Date.now()-Number(time)>1800000||Number(time)>Date.now()||mac!==await sign(env,parts.slice(0,4).join("|")))return reject();
  const user_data=matchData(req);
  if(!await step(id,name,action))return reject();
- if(action==="claim"&&!user_data){ctx.waitUntil(step(id,name,"no_match"));return new Response(null,{status:204})}
- if(action==="claim")ctx.waitUntil(dispatch(env,{event_id:id,event_name:name,event_time:Math.floor(Date.now()/1000),event_source_url:origin+path,action_source:"website",user_data},fetch,stage=>step(id,name,stage)).then(state=>step(id,name,state)).catch(()=>{}));
+ if(action==="queued"&&!user_data){ctx.waitUntil(step(id,name,"no_match"));return new Response(null,{status:204})}
+ if(action==="queued")ctx.waitUntil(dispatch(env,{event_id:id,event_name:name,event_time:Math.floor(Date.now()/1000),event_source_url:origin+path,action_source:"website",user_data},fetch,stage=>step(id,name,stage)).then(state=>step(id,name,state)).catch(()=>{}));
  return new Response(null,{status:204});
 }
 export async function dispatch(env,event,send=fetch,record=async()=>true){
@@ -85,7 +85,7 @@ export const client=String.raw`(()=>{
  seen.add(name);
  const post=action=>fetch("/web-meta",{method:"POST",headers:{"X-SM-Meta":"yes"},body:events[name]+"|"+action,keepalive:true,redirect:"error"});
  try{
-
+ if(!(await post("claim")).ok||!allowed())return;
  if(!window.fbq){
  const q=window.fbq=function(){q.callMethod?q.callMethod.apply(q,arguments):q.queue.push(arguments)};
  window._fbq=q;q.queue=[];q.push=q;q.loaded=true;q.version="2.0";
@@ -96,9 +96,9 @@ export const client=String.raw`(()=>{
  
  }
  if(ready&&name!=="WhatsAppChannelClick")await ready;
- if(!allowed()||!(await post("claim")).ok||!allowed())return;
+ if(!allowed())return;
  window.fbq(name==="WhatsAppChannelClick"?"trackCustom":"track",name,{},{eventID:events[name].split("|")[1]});
- await post("queued");
+ if(allowed())await post("queued");
  }catch{}
  }
  if(opt){
