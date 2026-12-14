@@ -62,3 +62,16 @@ test("redirect cannot forward claim credentials",async()=>{
  const res=await handle(new Request(origin+"/web-meta",{method:"POST",body,headers:{...base,"Content-Length":String(body.length)}}),env,async(_,o)=>{mode=o.redirect;return Response.redirect("https://invalid.example/")},{waitUntil:()=>assert.fail()});
  assert.equal(res.status,403);assert.equal(mode,"manual");
 });
+
+test("click cookie disclosure is opt-in on both controls",async()=>{
+ const notice="কুকিতে থাকা Facebook ক্লিক আইডিসহ";
+ assert.equal((await page(env)).includes(notice),false);
+ assert.equal((await page({...env,SM_WEB_FBC_OPEN:"true",CAMPAIGN_OPEN:"true",TURNSTILE_SITE_KEY:"fixture",TURNSTILE_SECRET:"fixture-secret-only"})).split(notice).length-1,2);
+});
+test("no click identifier inferred from URL, malformed cookies or refusal",()=>{
+ for(const Cookie of ["","_fbc=","_fbc=invalid","_fbc=invalid; _fbc=invalid"]){
+  const headers={...base,Cookie,"CF-Connecting-IP":"192.0.2.1"};
+  assert(!("fbc" in matchData(new Request(origin+"/?fbclid=invalid",{headers}),true)));
+  for(const h of [{"Sec-GPC":"1"},{"X-SM-Meta":"no"}])assert.equal(matchData(new Request(origin,{headers:{...headers,...h}}),true),null);
+ }
+});
