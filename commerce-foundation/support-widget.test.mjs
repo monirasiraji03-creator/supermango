@@ -4,10 +4,10 @@ import {renderSupport,addSupport} from "../cloudflare/campaign/support-widget.mj
 test("compact native launcher defaults to Messenger only in both languages",()=>{
  for(const lang of ["bn","en"]){
   const html=renderSupport({lang,dock:true,infoHref:"#season"});
-  assert.ok(html.includes('<details class="sm-help" data-dock="true">'));
+  assert.ok(html.includes('<details class="sm-help" data-dock="true" open>'));
   assert.ok(html.includes('href="https://m.me/supermangoo"'));
   assert.equal(html.match(/<a /g).length,1);
-  assert.doesNotMatch(html,/wa\.me|tel:|<script| open[ >]/);
+  assert.doesNotMatch(html,/wa\.me|tel:|<script/);
   assert.ok(addSupport("<style></style><body></body>",{lang}).includes("bottom:calc(76px"));
  }
 });
