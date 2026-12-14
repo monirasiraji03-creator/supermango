@@ -39,10 +39,26 @@ for(const mode of ["loaded","error","timeout","withdrawn","gpc","refused"]){
  vm.runInNewContext(client,{URL,location:{href:origin},navigator:{globalPrivacyControl:mode==="gpc"},window,document:doc,setTimeout:fn=>timeout=fn,fetch:async(_,o)=>{calls.push(o.body.split("|").at(-1));return {ok:true}}});
  assert.equal(script,undefined);opt.checked=mode!=="refused";opt.change();
  if(["gpc","refused"].includes(mode)){assert.equal(script,undefined);assert.equal(calls.length,0);return}
- assert.equal(calls.length,0);
+ await new Promise(setImmediate);assert.deepEqual(calls,["claim"]);
  if(mode==="withdrawn"){opt.checked=false;opt.change()}
  if(mode==="timeout")timeout();else if(mode==="error")script.onerror();else script.onload();
  await new Promise(setImmediate);
- assert.deepEqual(calls,mode==="withdrawn"?[]:["claim","queued"]);
+ if(mode==="withdrawn")assert(!window.fbq.queue.some(x=>x[0]==="track"));
+ assert.deepEqual(calls,mode==="withdrawn"?["claim"]:["claim","queued"]);
  });
 }
+test("no identifiers records reason without contacting provider",async t=>{
+ const value=await ticket(),steps=[],jobs=[];
+ t.mock.method(globalThis,"fetch",async()=>assert.fail("provider should never be called"));
+ for(const a of ["claim","queued"]){
+ const body=value+"|"+a;
+ const res=await handle(new Request(origin+"/web-meta",{method:"POST",headers:{...base,"Content-Length":String(body.length)},body}),env,async(_,o)=>{steps.push(JSON.parse(o.body).step);return Response.json(true)},{waitUntil:p=>jobs.push(p)});
+ assert.equal(res.status,204)
+ }
+ await Promise.all(jobs);assert.deepEqual(steps,["claim","queued","no_match"])
+});
+test("redirect cannot forward claim credentials",async()=>{
+ const body=await ticket()+"|claim";let mode;
+ const res=await handle(new Request(origin+"/web-meta",{method:"POST",body,headers:{...base,"Content-Length":String(body.length)}}),env,async(_,o)=>{mode=o.redirect;return Response.redirect("https://invalid.example/")},{waitUntil:()=>assert.fail()});
+ assert.equal(res.status,403);assert.equal(mode,"manual");
+});
