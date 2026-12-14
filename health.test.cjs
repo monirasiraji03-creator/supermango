@@ -20,3 +20,16 @@ for(const mode of ["success","error","empty","logout"]){
  if(mode==="logout")assert.equal(texts.length,1);
  });
 }
+test("health: evidence independent of attempts, acceptance and stage",async()=>{
+ const texts=[],el=(tag,t)=>{if(t)texts.push(t);return {append(){},style:{},isConnected:true}};
+ await vm.runInNewContext(code+';webHealth(token)',{token:"ok",el,$:()=>el(),req:async()=>[{environment:"qa",name:"PageView",attempts:21,actions:20,browser_queue:19,accepted:17,pending:1,uncertain:2,failed:0,missing:0,no_match:0,suppressed:0,receipts:0,deduplicated:0}]});
+ assert(texts.includes("QA")&&texts.includes("21")&&texts.includes("17"));
+ assert.equal(texts.filter(v=>v==="যাচাই বাকি").length,2);
+});
+test("source timeline preserves records and only shows verified link dates",()=>{
+ const fragment=src.slice(src.indexOf("function c360Timeline"),src.indexOf("function c360Render"));
+ const rows=[{source:"priority",profile:{source:"facebook",campaign:"QA",marketing_consent:false},occurred_at:"2026-12-13",stage:"unverified",linked_at:"2026-12-14"},{source:"meta",stage:"new",occurred_at:"2026-12-11",linked_at:"2026-12-14",link_status:"owner_confirmed"}];
+ const result=vm.runInNewContext(fragment+";c360Timeline(rows)",{rows,c360Labels:{}});
+ assert.deepEqual(Array.from(result,e=>e.label),["meta · new","priority · unverified · facebook / QA","meta · Identity link confirmed"]);
+ assert.equal(rows[0].profile.marketing_consent,false)
+});
