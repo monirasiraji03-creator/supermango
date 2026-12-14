@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import {handle} from "./worker.mjs";
 const origin="https://example.org";
-const env={SM_WEB_META_OPEN:"true",SM_META_PIXEL_ID:"123456789",SM_CAMPAIGN_ALLOWED_HOSTS:"example.org",SM_CAMPAIGN_CANONICAL_ORIGIN:origin,WORKER_KEY:"a".repeat(64),CAMPAIGN_OPEN:"true",TURNSTILE_SECRET:"fixture-only",SM_RESEARCH_OPEN:"true",SM_SURVEY_CAPI_TOKEN:"fixture",SM_GRAPH_VERSION:"v25.0"};
+const env={SM_WEB_META_OPEN:"true",SM_META_DATASET_PIN:"123456789",SM_META_PIXEL_ID:"123456789",SM_CAMPAIGN_ALLOWED_HOSTS:"example.org",SM_CAMPAIGN_CANONICAL_ORIGIN:origin,WORKER_KEY:"a".repeat(64),CAMPAIGN_OPEN:"true",TURNSTILE_SECRET:"fixture-only",SM_RESEARCH_OPEN:"true",SM_SURVEY_CAPI_TOKEN:"fixture",SM_GRAPH_VERSION:"v25.0"};
 for(const path of ["/","/blog","/blog/bangladesh-mango-season","/survey","/?email=private","/?utm_medium=test"]){
  test("Worker + browser queue + simulated API "+path,async t=>{
  const sent=[],steps=[],tasks=[],scripts=[],window={};
