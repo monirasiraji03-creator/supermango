@@ -21,15 +21,34 @@ jobs:
         run: |
           node --test cloudflare/campaign/meta-reliability.test.mjs cloudflare/campaign/meta.integration.test.mjs
           node capi-qa.mjs
-      - name: Set encrypted QA-only Meta credential
+      - name: Configure QA-only test receipts and managed challenge
         working-directory: cloudflare/campaign/capi-qa
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_WEBSITE_STAGING_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.SM_CAPI_QA_WEB_DEPLOY }}
-          QA_META_TOKEN: ${{ secrets.SM_CAPI_QA_META_TOKEN }}
+          QA_CODE: ${{ secrets.SM_CAPI_QA_TEST_CODE }}
+          QA_WIDGET: ${{ secrets.SM_CAPI_QA_TURNSTILE }}
         run: |
-          test -n "$QA_META_TOKEN" || { echo "Missing QA Meta credential"; exit 1; }
-          printf '%s' "$QA_META_TOKEN" | npx --yes wrangler@4 secret put SM_SURVEY_CAPI_TOKEN --config wrangler.json --name super-mango-capi-web-qa
+          test -n "$QA_CODE" || { echo "QA test code not available"; exit 1; }
+          test -n "$QA_WIDGET" || { echo "QA widget not available"; exit 1; }
+          node <<'NODE'
+          const fs=require("fs");
+          for(const f of ["worker.mjs","survey.mjs","meta.mjs"]){
+            let s=fs.readFileSync(f,"utf8")
+            if(f!=="meta.mjs"){
+              if(!s.includes('const sitekey="0x4')) throw Error("site key not located")
+              s=s.replace(/const sitekey="0x4[^"]+"/,'const sitekey="0x4AAAAAAGueZ09MOD-1OtbD"')
+            }
+            if(f!=="worker.mjs"){
+              const str="body:JSON.stringify({data"
+              if(s.split(str).length!==2) throw Error("payload changed")
+              s=s.replace(str,"body:JSON.stringify({test_event_code:env.QA_TEST_CODE,data")
+            }
+            fs.writeFileSync(f,s)
+          }
+          NODE
+          node --check worker.mjs && node --check survey.mjs && node --check meta.mjs
+          node -e 'process.stdout.write(JSON.stringify({QA_TEST_CODE:process.env.QA_CODE,TURNSTILE_SECRET:process.env.QA_WIDGET}))' | npx --yes wrangler@4 secret bulk --config wrangler.json --name super-mango-capi-web-qa
       - name: Deploy only behind existing owner Access
         working-directory: cloudflare/campaign/capi-qa
         env:
@@ -45,6 +64,6 @@ jobs:
             esac
           }
           check_access
-          node -e 'const fs=require("fs"), c=require("./wrangler.json"); if(c.name!=="super-mango-capi-web-qa"||c.routes||c.route)throw Error("unsafe target");c.workers_dev=true;c.vars={"SM_CAMPAIGN_ALLOWED_HOSTS":"super-mango-capi-web-qa.minhazsiraji.workers.dev","SM_CAMPAIGN_CANONICAL_ORIGIN":"https://super-mango-capi-web-qa.minhazsiraji.workers.dev","SM_META_PIXEL_ID":"1118856801196346","SM_META_DATASET_PIN":"1118856801196346","SM_GRAPH_VERSION":"v27.0","SM_WEB_META_OPEN":"true","SM_SURVEY_META_OPEN":"false","SM_AW02_HEALTH":"false","SM_WHATSAPP_CHANNEL_URL":"https://whatsapp.com/channel/0029Vb9x8RtCRs1eGPMwvf2m"};fs.writeFileSync("wrangler.json",JSON.stringify(c))'
+          node -e 'const fs=require("fs"), c=require("./wrangler.json"); if(c.name!=="super-mango-capi-web-qa"||c.routes||c.route)throw Error("unsafe target");c.workers_dev=true;c.vars={"SM_CAMPAIGN_ALLOWED_HOSTS":"super-mango-capi-web-qa.minhazsiraji.workers.dev","SM_CAMPAIGN_CANONICAL_ORIGIN":"https://super-mango-capi-web-qa.minhazsiraji.workers.dev","SM_META_PIXEL_ID":"1118856801196346","SM_META_DATASET_PIN":"1118856801196346","SM_GRAPH_VERSION":"v27.0","SM_WEB_META_OPEN":"true","SM_SURVEY_META_OPEN":"true","CAMPAIGN_OPEN":"true","SM_RESEARCH_OPEN":"true","SM_AW02_HEALTH":"false","SM_WHATSAPP_CHANNEL_URL":"https://whatsapp.com/channel/0029Vb9x8RtCRs1eGPMwvf2m"};fs.writeFileSync("wrangler.json",JSON.stringify(c))'
           npx --yes wrangler@4 deploy --config wrangler.json --name super-mango-capi-web-qa
           check_access
