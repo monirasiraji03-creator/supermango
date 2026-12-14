@@ -1,3 +1,4 @@
+import {validPixel,matchData} from "./meta.mjs";
 import {questions,version} from "./survey-questions.mjs";
 import {districts} from "./priority-geography.mjs";
 const endpoint="https://zxrysizswqabcuoknxwl.supabase.co/rest/v1/rpc/sm_research_event_v2";
@@ -7,7 +8,7 @@ export const surveyReady=(env,u)=>env.SM_RESEARCH_OPEN==="true"&&u.origin===env.
 export const sourceOf=u=>{const s=u.searchParams.get("utm_source"),m=u.searchParams.get("utm_medium"),c=u.searchParams.get("utm_campaign");if(u.searchParams.getAll("utm_source").some(v=>v.toLowerCase()==="owner_qa")||u.searchParams.getAll("utm_medium").some(v=>v.toLowerCase()==="test"))return "owner_qa";if((s==="facebook"||s==="fb")&&m==="paid_social"&&c==="AW02")return "facebook_paid";if(s==="facebook"||s==="fb")return "facebook_organic";return s?"other":"direct"};
 export const regionOf=u=>{const c=u.searchParams.get("utm_content");return ["facebook_paid","owner_qa"].includes(sourceOf(u))&&["dhaka_savar","chattogram_sylhet"].includes(c)?c:"unknown"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const pixel=env=>env.SM_SURVEY_META_OPEN==="true"&&/^\d{6,24}$/.test(env.SM_META_PIXEL_ID||"")?env.SM_META_PIXEL_ID:"";
+const pixel=env=>env.SM_SURVEY_META_OPEN==="true"&&validPixel(env)?env.SM_META_PIXEL_ID:"";
 const analytics=env=>env.SM_GA4_OPEN==="true"&&/^G-[A-Z0-9]{6,20}$/.test(env.SM_GA4_MEASUREMENT_ID||"")?env.SM_GA4_MEASUREMENT_ID:"";
 function choices(env,source){
  if(source!=="facebook_paid")return "";
@@ -125,17 +126,19 @@ export async function surveySubmit(req,env,fetcher=fetch,ctx){
  if(!r.ok)return json({ok:false},r.status===400?409:503);
  const j=await r.json();
  if(!start&&j.ok===true&&j.duplicate===false&&sourceOf(u)==="facebook_paid"&&req.headers.get("Sec-GPC")!=="1"){
+ const match=matchData(req);
  const px=req.headers.get("X-SM-Meta")==="yes"?pixel(env):"";
  const ga=req.headers.get("X-SM-GA")==="yes"?analytics(env):"";
  // Aggregate operational evidence only. No receipt ID or answers.
  const audit=stage=>{if(env.SM_AW02_HEALTH==="true"&&ctx?.waitUntil)ctx.waitUntil(serverStage(env,u,stage,fetcher))};
  if(req.headers.get("X-SM-Meta")!=="yes")audit("meta_no_optin");
  else if(!px)audit("meta_pixel_disabled");
+ else if(!match)audit("meta_no_match");
  else if(!ctx?.waitUntil||!env.SM_SURVEY_CAPI_TOKEN?.trim()||!/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||""))audit("meta_config_missing");
  if(px||ga){
  const event=crypto.randomUUID();
- if(px&&ctx?.waitUntil&&env.SM_SURVEY_CAPI_TOKEN?.trim()&&/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||"")){
- const data=[{event_name:"SurveyComplete",event_id:event,event_time:Math.floor(Date.now()/1000),action_source:"website",event_source_url:u.origin+"/survey",user_data:{client_ip_address:ip,client_user_agent:(req.headers.get("User-Agent")||"").slice(0,512)},custom_data:{utm_content:regionOf(u)}}];
+ if(px&&match&&ctx?.waitUntil&&env.SM_SURVEY_CAPI_TOKEN?.trim()&&/^v[0-9]{2}\.0$/.test(env.SM_GRAPH_VERSION||"")){
+ const data=[{event_name:"SurveyComplete",event_id:event,event_time:Math.floor(Date.now()/1000),action_source:"website",event_source_url:u.origin+"/survey",user_data:match,custom_data:{utm_content:regionOf(u)}}];
  ctx.waitUntil(Promise.resolve().then(async()=>{
  audit("meta_attempt");
  const sent=await fetcher("https://graph.facebook.com/"+env.SM_GRAPH_VERSION+"/"+px+"/events",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.SM_SURVEY_CAPI_TOKEN.trim()},body:JSON.stringify({data}),signal:AbortSignal.timeout(5000)});
