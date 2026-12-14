@@ -1,3 +1,25 @@
-import {test} from "node:test";import assert from "node:assert/strict";import {renderSupport,addSupport} from "../cloudflare/campaign/support-widget.mjs";
-test("support launcher opens native details; no unverified number links",()=>{for(const lang of ["bn","en"]){const html=renderSupport({lang,dock:true,infoHref:"#season"});assert.match(html,/<details class="sm-help" data-dock="true">/);assert.match(html,/https:\/\/m.me\/supermangoo/);assert.match(html,/href="#season"/);assert.doesNotMatch(html,/wa\.me|tel:|<script| open[ >]/);assert.match(addSupport("<style></style><body></body>",{lang}),/bottom:calc\(76px/)}})
-test("optional contact numbers must be valid explicitly configured Bangladesh numbers",()=>{const html=renderSupport({whatsapp:"8801700000000",phone:"8801800000000"});assert.match(html,/https:\/\/wa.me\/8801700000000/);assert.match(html,/tel:\+8801800000000/);assert.doesNotMatch(renderSupport({whatsapp:"invalid",phone:"15551935947"}),/wa\.me|tel:/)});
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {renderSupport,addSupport} from "../cloudflare/campaign/support-widget.mjs";
+test("compact native launcher defaults to Messenger only in both languages",()=>{
+ for(const lang of ["bn","en"]){
+  const html=renderSupport({lang,dock:true,infoHref:"#season"});
+  assert.ok(html.includes('<details class="sm-help" data-dock="true">'));
+  assert.ok(html.includes('href="https://m.me/supermangoo"'));
+  assert.equal(html.match(/<a /g).length,1);
+  assert.doesNotMatch(html,/wa\.me|tel:|<script| open[ >]/);
+  assert.ok(addSupport("<style></style><body></body>",{lang}).includes("bottom:calc(76px"));
+ }
+});
+test("two chat actions with configured BD or Meta number, no phone or info menu",()=>{
+ for(const whatsapp of ["8801700000000","15559053000"]){
+  const html=renderSupport({whatsapp,phone:"8801800000000",infoHref:"#season"});
+  assert.ok(html.includes('href="https://wa.me/'+whatsapp+'"'));
+  assert.equal(html.match(/<a /g).length,2);
+  assert.equal(html.match(/rel="noopener noreferrer"/g).length,2);
+  assert.doesNotMatch(html,/tel:|#season/);
+ }
+ for(const whatsapp of ["invalid","15551935947","15559053000?text=x",null]){
+  assert.doesNotMatch(renderSupport({whatsapp}),/wa\.me|tel:/);
+ }
+});
